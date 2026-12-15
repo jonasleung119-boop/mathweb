@@ -1,3 +1,3 @@
 # Local Wrangler secrets (copy to .dev.vars for local dev; never commit .dev.vars)
-TEACHER_PASSCODE=math2026
+# Teacher password is stored salted & hashed in D1 (teacher_credentials table).
 TOKEN_SECRET=local-dev-secret-change-in-production

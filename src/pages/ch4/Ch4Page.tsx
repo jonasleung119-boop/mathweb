@@ -22,6 +22,7 @@ import {
 } from './ch4Data';
 import { FractionWorkshopLab } from './FractionWorkshopLab';
 import { FormulaSubjectStudioLab } from './FormulaSubjectStudioLab';
+import { ChangeOfSubjectSimulator } from './ChangeOfSubjectSimulator';
 import './ch4.css';
 
 const Ch4Page: React.FC = () => {
@@ -222,14 +223,16 @@ const Ch4Page: React.FC = () => {
         </div>
       </SectionBand>
 
-      {/* Lab 2: Formula & Change-of-Subject Studio */}
+      {/* Lab 2: Formula & Change-of-Subject Studio + Interactive Simulator */}
       <SectionBand
         id="lab-formula"
         variant="dark"
-        eyebrow="Interactive Studio"
-        title="Rearrange Formulae & Verify Live"
-        subtitle="Watch the target variable migrate to one side step by step, then drag sliders to prove the original and rearranged formulae yield the exact same value."
+        eyebrow="Interactive Studio & Simulator"
+        title="Rearrange Formulae Hands-On"
+        subtitle="Practice changing the subject directly by dragging or tapping cards across the equals sign, then verify numerical equivalence with live sliders."
       >
+        <ChangeOfSubjectSimulator />
+        <div style={{ height: 32 }} />
         <FormulaSubjectStudioLab />
       </SectionBand>
 

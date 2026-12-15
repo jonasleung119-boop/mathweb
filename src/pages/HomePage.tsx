@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import {
@@ -7,6 +7,7 @@ import {
   BookOpen,
   CheckCircle2,
   Clock,
+  Cloud,
   Eye,
   GraduationCap,
   RotateCcw,
@@ -15,6 +16,7 @@ import {
 } from 'lucide-react';
 import { CHAPTERS } from '../data/chapters';
 import { useProgress } from '../lib/progress';
+import { getStudentAccount, openAuthModal, subscribeStudentAccount } from '../lib/api';
 import {
   AnnouncementBanner,
   BentoCard,
@@ -31,13 +33,16 @@ export const HomePage: React.FC = () => {
     progress,
     masteredCount,
     visitedCount,
+    completedQuizzesCount,
     totalChapters,
     masteryPercent,
     resetProgress,
   } = useProgress();
+  const [account, setAccount] = useState(() => getStudentAccount());
 
   useEffect(() => {
     document.title = 'S2 Mathematics — Interactive Learning Studio';
+    return subscribeStudentAccount(() => setAccount(getStudentAccount()));
   }, []);
 
   const ringRadius = 26;
@@ -202,15 +207,33 @@ export const HomePage: React.FC = () => {
               </div>
 
               {(masteredCount > 0 || visitedCount > 0) && (
-                <button
-                  type="button"
-                  className="apple-chip"
-                  onClick={resetProgress}
-                  title="Reset saved progress"
-                >
-                  <RotateCcw size={13} />
-                  <span>Reset</span>
-                </button>
+                <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', justifyContent: 'center' }}>
+                  {!account && completedQuizzesCount > 0 && (
+                    <button
+                      type="button"
+                      className="apple-pill-btn apple-pill-btn--primary"
+                      style={{ padding: '6px 12px', fontSize: '0.78rem' }}
+                      onClick={() =>
+                        openAuthModal({
+                          mode: 'register',
+                          reason: 'Save your completed chapter progress permanently to the cloud.',
+                        })
+                      }
+                    >
+                      <Cloud size={13} />
+                      <span>Save Progress</span>
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    className="apple-chip"
+                    onClick={resetProgress}
+                    title="Reset saved progress"
+                  >
+                    <RotateCcw size={13} />
+                    <span>Reset</span>
+                  </button>
+                </div>
               )}
             </SpotlightSurface>
           </div>

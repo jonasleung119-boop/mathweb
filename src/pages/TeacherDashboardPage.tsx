@@ -4,12 +4,11 @@ import {
   AlertTriangle,
   BarChart3,
   CheckCircle2,
-  Cloud,
-  CloudOff,
   Download,
   Eye,
   EyeOff,
   GraduationCap,
+  KeyRound,
   Lock,
   LogOut,
   Megaphone,
@@ -19,10 +18,10 @@ import {
   RefreshCw,
   Search,
   Send,
-  Settings,
   Sparkles,
   Trash2,
   Users,
+  X,
 } from 'lucide-react';
 import { CHAPTERS, ChapterId } from '../data/chapters';
 import {
@@ -30,7 +29,7 @@ import {
   CustomQuestionItem,
   DoubtItem,
   TeacherOverviewData,
-  checkBackendOnline,
+  changeTeacherPassword,
   createTeacherAnnouncement,
   createTeacherQuestion,
   deleteTeacherAnnouncement,
@@ -41,9 +40,7 @@ import {
   fetchTeacherDoubts,
   fetchTeacherOverview,
   fetchTeacherQuestions,
-  getApiBaseUrl,
   getTeacherToken,
-  setApiBaseUrlOverride,
   setTeacherToken,
   teacherLogin,
   toggleTeacherAnnouncement,
@@ -65,13 +62,6 @@ export const TeacherDashboardPage: React.FC = () => {
   const [loginError, setLoginError] = useState('');
   const [loggingIn, setLoggingIn] = useState(false);
 
-  const [backendStatus, setBackendStatus] = useState<{ online: boolean; url: string }>({
-    online: false,
-    url: getApiBaseUrl(),
-  });
-  const [showApiConfig, setShowApiConfig] = useState(false);
-  const [apiUrlDraft, setApiUrlDraft] = useState(() => getApiBaseUrl());
-
   const [tab, setTab] = useState<TeacherTab>('overview');
   const [loading, setLoading] = useState(false);
 
@@ -79,6 +69,12 @@ export const TeacherDashboardPage: React.FC = () => {
   const [doubts, setDoubts] = useState<DoubtItem[]>([]);
   const [announcements, setAnnouncements] = useState<AnnouncementItem[]>([]);
   const [questions, setQuestions] = useState<CustomQuestionItem[]>([]);
+
+  // Password change modal
+  const [pwModalOpen, setPwModalOpen] = useState(false);
+  const [currPw, setCurrPw] = useState('');
+  const [newPw, setNewPw] = useState('');
+  const [pwStatus, setPwStatus] = useState<{ ok?: boolean; msg: string } | null>(null);
 
   // Overview filters
   const [classFilter, setClassFilter] = useState('ALL');
@@ -105,26 +101,23 @@ export const TeacherDashboardPage: React.FC = () => {
 
   useEffect(() => {
     document.title = 'Teacher Studio — S2 Mathematics';
-    checkBackendOnline(true).then(setBackendStatus);
   }, []);
 
   const refreshAll = useCallback(async () => {
     setLoading(true);
     try {
-      const [status, ov, dbts, anns, qs] = await Promise.all([
-        checkBackendOnline(true),
+      const [ov, dbts, anns, qs] = await Promise.all([
         fetchTeacherOverview(),
         fetchTeacherDoubts(),
         fetchTeacherAnnouncements(),
         fetchTeacherQuestions(),
       ]);
-      setBackendStatus(status);
       setOverview(ov);
       setDoubts(dbts);
       setAnnouncements(anns);
       setQuestions(qs);
     } catch (err) {
-      if (err instanceof Error && err.message.includes('401')) {
+      if (err instanceof Error && /401|Unauthorized/i.test(err.message)) {
         setTeacherToken(null);
         setAuthed(false);
       }
@@ -158,12 +151,17 @@ export const TeacherDashboardPage: React.FC = () => {
     setAuthed(false);
   };
 
-  const handleSaveApiUrl = async (e: React.FormEvent) => {
+  const handlePasswordChange = async (e: React.FormEvent) => {
     e.preventDefault();
-    setApiBaseUrlOverride(apiUrlDraft);
-    const status = await checkBackendOnline(true);
-    setBackendStatus(status);
-    if (authed) refreshAll();
+    setPwStatus(null);
+    const res = await changeTeacherPassword(currPw, newPw);
+    if (res.ok) {
+      setPwStatus({ ok: true, msg: 'Teacher password updated and hashed in D1.' });
+      setCurrPw('');
+      setNewPw('');
+    } else {
+      setPwStatus({ ok: false, msg: res.error || 'Update failed.' });
+    }
   };
 
   const availableClasses = useMemo(() => {
@@ -178,6 +176,7 @@ export const TeacherDashboardPage: React.FC = () => {
       if (
         searchQuery.trim() &&
         !s.name.toLowerCase().includes(searchQuery.trim().toLowerCase()) &&
+        !(s.username || '').toLowerCase().includes(searchQuery.trim().toLowerCase()) &&
         !s.className.toLowerCase().includes(searchQuery.trim().toLowerCase())
       ) {
         return false;
@@ -242,7 +241,7 @@ export const TeacherDashboardPage: React.FC = () => {
     refreshAll();
   };
 
-  // Passcode Lock Screen
+  // Teacher Password Gate (verified directly against salted PBKDF2 hash in D1)
   if (!authed) {
     return (
       <main className="teacher-gate-page">
@@ -259,30 +258,22 @@ export const TeacherDashboardPage: React.FC = () => {
             </div>
             <h1 className="teacher-gate-title">Teacher Studio</h1>
             <p className="teacher-gate-sub">
-              View S2 class mastery analytics, answer student doubts, publish announcements, and
-              add custom extra practice questions.
+              Sign in with your teacher password to view S2 class analytics, answer student
+              doubts, publish announcements, and manage custom practice questions.
             </p>
 
-            <div className={`backend-pill ${backendStatus.online ? 'is-online' : 'is-local'}`}>
-              {backendStatus.online ? <Cloud size={14} /> : <CloudOff size={14} />}
-              <span>
-                {backendStatus.online
-                  ? `Cloudflare D1 Connected (${backendStatus.url})`
-                  : 'Local Preview Mode · Default Passcode: math2026'}
-              </span>
-            </div>
-
-            <form onSubmit={handleLogin} className="apple-form" style={{ width: '100%', marginTop: 18 }}>
-              <label className="apple-field">
-                <span>Teacher Passcode</span>
+            <form onSubmit={handleLogin} className="apple-form" style={{ width: '100%', marginTop: 12 }}>
+              <label className="apple-field" style={{ textAlign: 'left' }}>
+                <span>Teacher Password</span>
                 <div className="apple-input-icon-wrap">
                   <Lock size={15} className="apple-input-icon" />
                   <input
                     type="password"
                     className="apple-input apple-input--with-icon"
-                    placeholder="Enter teacher passcode"
+                    placeholder="Enter teacher password"
                     value={passcode}
                     onChange={(e) => setPasscode(e.target.value)}
+                    autoComplete="current-password"
                     autoFocus
                   />
                 </div>
@@ -298,41 +289,9 @@ export const TeacherDashboardPage: React.FC = () => {
                 className="apple-pill-btn apple-pill-btn--primary"
                 style={{ width: '100%', justifyContent: 'center', padding: '12px 20px' }}
               >
-                <span>{loggingIn ? 'Verifying…' : 'Unlock Teacher Studio'}</span>
+                <span>{loggingIn ? 'Verifying…' : 'Sign In to Teacher Studio'}</span>
               </motion.button>
             </form>
-
-            <button
-              type="button"
-              className="teacher-config-toggle"
-              onClick={() => setShowApiConfig((v) => !v)}
-            >
-              <Settings size={13} />
-              <span>{showApiConfig ? 'Hide Worker API Settings' : 'Connect Cloudflare Worker API URL'}</span>
-            </button>
-
-            <AnimatePresence>
-              {showApiConfig && (
-                <motion.form
-                  initial={{ opacity: 0, height: 0 }}
-                  animate={{ opacity: 1, height: 'auto' }}
-                  exit={{ opacity: 0, height: 0 }}
-                  onSubmit={handleSaveApiUrl}
-                  className="teacher-api-config-box"
-                >
-                  <input
-                    type="url"
-                    className="apple-input"
-                    placeholder="https://math-api.jonasleung119.dev"
-                    value={apiUrlDraft}
-                    onChange={(e) => setApiUrlDraft(e.target.value)}
-                  />
-                  <button type="submit" className="apple-pill-btn apple-pill-btn--secondary">
-                    Test &amp; Save
-                  </button>
-                </motion.form>
-              )}
-            </AnimatePresence>
           </motion.div>
         </div>
       </main>
@@ -350,24 +309,6 @@ export const TeacherDashboardPage: React.FC = () => {
                 Teacher Studio · S2 Mathematics
               </p>
               <h1 className="teacher-title">Class Analytics &amp; Content</h1>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', marginTop: 10 }}>
-                <span className={`backend-pill ${backendStatus.online ? 'is-online' : 'is-local'}`}>
-                  {backendStatus.online ? <Cloud size={13} /> : <CloudOff size={13} />}
-                  <span>
-                    {backendStatus.online
-                      ? `Live Cloudflare D1 (${backendStatus.url})`
-                      : 'Local Preview Mode (Deploy worker/ for live class sync)'}
-                  </span>
-                </span>
-                <button
-                  type="button"
-                  className="apple-chip"
-                  onClick={() => setShowApiConfig((v) => !v)}
-                >
-                  <Settings size={13} />
-                  <span>API URL</span>
-                </button>
-              </div>
             </div>
 
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
@@ -380,16 +321,25 @@ export const TeacherDashboardPage: React.FC = () => {
                 <RefreshCw size={14} className={loading ? 'spin' : ''} />
                 <span>Refresh</span>
               </button>
-              {overview && (
-                <button
-                  type="button"
-                  className="apple-pill-btn apple-pill-btn--primary"
-                  onClick={() => downloadTeacherCsv(overview)}
-                >
-                  <Download size={14} />
-                  <span>Export CSV</span>
-                </button>
-              )}
+              <button
+                type="button"
+                className="apple-pill-btn apple-pill-btn--secondary"
+                onClick={() => {
+                  setPwStatus(null);
+                  setPwModalOpen(true);
+                }}
+              >
+                <KeyRound size={14} />
+                <span>Password</span>
+              </button>
+              <button
+                type="button"
+                className="apple-pill-btn apple-pill-btn--primary"
+                onClick={() => downloadTeacherCsv()}
+              >
+                <Download size={14} />
+                <span>Export CSV</span>
+              </button>
               <button
                 type="button"
                 className="apple-pill-btn apple-pill-btn--secondary"
@@ -400,29 +350,6 @@ export const TeacherDashboardPage: React.FC = () => {
               </button>
             </div>
           </div>
-
-          <AnimatePresence>
-            {showApiConfig && (
-              <motion.form
-                initial={{ opacity: 0, y: -8 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -8 }}
-                onSubmit={handleSaveApiUrl}
-                className="teacher-api-config-inline"
-              >
-                <input
-                  type="url"
-                  className="apple-input"
-                  placeholder="https://math-api.jonasleung119.dev (leave blank for default)"
-                  value={apiUrlDraft}
-                  onChange={(e) => setApiUrlDraft(e.target.value)}
-                />
-                <button type="submit" className="apple-pill-btn apple-pill-btn--primary">
-                  Connect
-                </button>
-              </motion.form>
-            )}
-          </AnimatePresence>
 
           {/* Apple Sliding Segmented Tab Bar */}
           <div className="teacher-tabs-wrap">
@@ -495,7 +422,7 @@ export const TeacherDashboardPage: React.FC = () => {
                 <div className="teacher-kpi-grid">
                   <SpotlightSurface className="bento-card bento-light teacher-kpi-card">
                     <span className="teacher-kpi-label">
-                      <Users size={15} color="#0071e3" /> Active Students
+                      <Users size={15} color="#0071e3" /> Registered Students
                     </span>
                     <strong className="teacher-kpi-val tabular-nums">
                       {overview.summary.totalStudents}
@@ -574,7 +501,7 @@ export const TeacherDashboardPage: React.FC = () => {
                         <input
                           type="text"
                           className="apple-input apple-input--with-icon"
-                          placeholder="Search student…"
+                          placeholder="Search student or username…"
                           value={searchQuery}
                           onChange={(e) => setSearchQuery(e.target.value)}
                         />
@@ -595,9 +522,9 @@ export const TeacherDashboardPage: React.FC = () => {
                   </div>
 
                   {filteredRoster.length === 0 ? (
-                    <p className="teacher-empty-note">
-                      No student quiz submissions recorded yet. Sign in as a student and complete
-                      any chapter quiz to see live rows appear here.
+                    <p className="teacher-empty-note" style={{ marginTop: 12 }}>
+                      No student records saved yet. Once students save their progress with an
+                      account, their scores across all six chapters appear here.
                     </p>
                   ) : (
                     <div className="apple-table-wrap" style={{ marginTop: 16 }}>
@@ -617,8 +544,16 @@ export const TeacherDashboardPage: React.FC = () => {
                             <tr key={s.id}>
                               <td>
                                 <strong>{s.name}</strong>
+                                {s.username && (
+                                  <div style={{ fontSize: '0.75rem', color: 'var(--text-tertiary)' }}>
+                                    @{s.username}
+                                  </div>
+                                )}
                               </td>
-                              <td>{s.className}</td>
+                              <td>
+                                {s.className}
+                                {s.classNo ? ` (${s.classNo})` : ''}
+                              </td>
                               {CHAPTERS.map((ch) => {
                                 const cell = s.chapters[ch.id];
                                 if (!cell) {
@@ -663,8 +598,8 @@ export const TeacherDashboardPage: React.FC = () => {
 
                   {overview.hardestQuestions.length === 0 ? (
                     <p className="teacher-empty-note">
-                      Per-question accuracy heatmaps populate automatically once students complete
-                      chapter quizzes.
+                      Per-question accuracy heatmaps populate automatically once students save
+                      quiz attempts.
                     </p>
                   ) : (
                     <div className="hardest-list">
@@ -1068,6 +1003,91 @@ export const TeacherDashboardPage: React.FC = () => {
           </AnimatePresence>
         </div>
       </section>
+
+      {/* Change Teacher Password Modal */}
+      <AnimatePresence>
+        {pwModalOpen && (
+          <motion.div
+            className="apple-modal-backdrop"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            onClick={() => setPwModalOpen(false)}
+          >
+            <motion.div
+              className="apple-modal-card"
+              initial={{ opacity: 0, scale: 0.94, y: 14 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.96, y: 10 }}
+              transition={{ duration: 0.28, ease: APPLE_EASE }}
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="apple-modal-header">
+                <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                  <span className="apple-modal-icon">
+                    <KeyRound size={18} />
+                  </span>
+                  <div>
+                    <h2 className="apple-modal-title">Change Teacher Password</h2>
+                    <p className="apple-modal-sub">
+                      Stored securely with PBKDF2-SHA256 salting in Cloudflare D1.
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  className="apple-icon-btn"
+                  onClick={() => setPwModalOpen(false)}
+                  aria-label="Close"
+                >
+                  <X size={18} />
+                </button>
+              </div>
+
+              <form onSubmit={handlePasswordChange} className="apple-form">
+                <label className="apple-field">
+                  <span>Current Password</span>
+                  <input
+                    type="password"
+                    className="apple-input"
+                    value={currPw}
+                    onChange={(e) => setCurrPw(e.target.value)}
+                    required
+                  />
+                </label>
+                <label className="apple-field">
+                  <span>New Password (min 6 characters)</span>
+                  <input
+                    type="password"
+                    className="apple-input"
+                    value={newPw}
+                    onChange={(e) => setNewPw(e.target.value)}
+                    minLength={6}
+                    required
+                  />
+                </label>
+                {pwStatus && (
+                  <p className={pwStatus.ok ? 'doubt-status-msg' : 'apple-form-error'}>
+                    {pwStatus.msg}
+                  </p>
+                )}
+                <div className="apple-modal-actions">
+                  <button
+                    type="button"
+                    className="apple-pill-btn apple-pill-btn--secondary"
+                    onClick={() => setPwModalOpen(false)}
+                  >
+                    Close
+                  </button>
+                  <button type="submit" className="apple-pill-btn apple-pill-btn--primary">
+                    Update Password
+                  </button>
+                </div>
+              </form>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </main>
   );
 };

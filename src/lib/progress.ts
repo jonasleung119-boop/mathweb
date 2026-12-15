@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { CHAPTERS, ChapterId } from '../data/chapters';
+import { ChapterProgressPayload, getStudentToken, syncProgressToCloud } from './api';
 
 export interface ChapterProgress {
   visited: boolean;
@@ -75,17 +76,47 @@ function persistAndNotify(next: ProgressState) {
   listeners.forEach((fn) => fn());
 }
 
+export function getProgressSnapshot(): ProgressState {
+  return currentStore;
+}
+
+export function hydrateCloudProgress(
+  cloudMap: Record<string, ChapterProgressPayload> | undefined
+) {
+  if (!cloudMap) return;
+  const next = createInitialState();
+  for (const ch of CHAPTERS) {
+    const cloud = cloudMap[ch.id];
+    if (cloud) {
+      next[ch.id] = {
+        visited: Boolean(cloud.visited),
+        bestScore: Number(cloud.bestScore) || 0,
+        totalQuestions: Number(cloud.totalQuestions) || 0,
+        bestPercent: Number(cloud.bestPercent) || 0,
+        mastered: Boolean(cloud.mastered) || Number(cloud.bestPercent) >= MASTERY_THRESHOLD,
+        attempts: Number(cloud.attempts) || 0,
+        lastUpdated: cloud.lastUpdated,
+      };
+    }
+  }
+  persistAndNotify(next);
+}
+
 export function markChapterVisited(id: ChapterId) {
   const existing = currentStore[id];
   if (existing?.visited) return;
-  persistAndNotify({
+  const updated: ProgressState = {
     ...currentStore,
     [id]: {
       ...existing,
       visited: true,
       lastUpdated: new Date().toISOString(),
     },
-  });
+  };
+  persistAndNotify(updated);
+  if (getStudentToken()) {
+    syncProgressToCloud({ [id]: updated[id] }).catch(() => {});
+  }
 }
 
 export function recordChapterQuizResult(
@@ -101,7 +132,7 @@ export function recordChapterQuizResult(
   const bestScore = isNewBest ? score : existing.bestScore;
   const totalQuestions = isNewBest ? safeTotal : existing.totalQuestions || safeTotal;
 
-  persistAndNotify({
+  const updated: ProgressState = {
     ...currentStore,
     [id]: {
       visited: true,
@@ -112,7 +143,11 @@ export function recordChapterQuizResult(
       attempts: existing.attempts + 1,
       lastUpdated: new Date().toISOString(),
     },
-  });
+  };
+  persistAndNotify(updated);
+  if (getStudentToken()) {
+    syncProgressToCloud({ [id]: updated[id] }).catch(() => {});
+  }
 }
 
 export function resetAllProgress() {
@@ -157,6 +192,7 @@ export function useProgress() {
   const totalChapters = CHAPTERS.length;
   const masteredCount = CHAPTERS.filter((c) => progress[c.id]?.mastered).length;
   const visitedCount = CHAPTERS.filter((c) => progress[c.id]?.visited).length;
+  const completedQuizzesCount = CHAPTERS.filter((c) => (progress[c.id]?.attempts ?? 0) > 0).length;
   const masteryPercent = Math.round((masteredCount / totalChapters) * 100);
 
   return {
@@ -167,6 +203,7 @@ export function useProgress() {
     totalChapters,
     masteredCount,
     visitedCount,
+    completedQuizzesCount,
     masteryPercent,
   };
 }

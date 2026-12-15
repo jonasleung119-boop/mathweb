@@ -3,11 +3,14 @@ import { Link, useLocation } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import { Check, GraduationCap, Menu, User, X } from 'lucide-react';
 import { CHAPTERS } from '../data/chapters';
-import { useProgress } from '../lib/progress';
+import { hydrateCloudProgress, useProgress } from '../lib/progress';
 import {
-  StudentProfile,
-  getStudentProfile,
-  subscribeStudentProfile,
+  AuthModalRequest,
+  StudentAccount,
+  getStudentAccount,
+  restoreStudentSession,
+  subscribeAuthModal,
+  subscribeStudentAccount,
 } from '../lib/api';
 import { APPLE_EASE, APPLE_SPRING_SNAPPY, ScrollProgressBar } from './MotionPrimitives';
 import { StudentBadgeModal } from './StudentBadgeModal';
@@ -17,16 +20,33 @@ export const AppleNav: React.FC = () => {
   const { progress } = useProgress();
   const [menuOpen, setMenuOpen] = useState(false);
   const [modalOpen, setModalOpen] = useState(false);
-  const [student, setStudent] = useState<StudentProfile | null>(() => getStudentProfile());
+  const [modalReq, setModalReq] = useState<AuthModalRequest>({});
+  const [student, setStudent] = useState<StudentAccount | null>(() => getStudentAccount());
 
   useEffect(() => {
     setMenuOpen(false);
   }, [pathname]);
 
   useEffect(() => {
-    return subscribeStudentProfile(() => {
-      setStudent(getStudentProfile());
+    // Restore cloud session & progress silently on load if token exists
+    restoreStudentSession().then((res) => {
+      if (res) {
+        setStudent(res.user);
+        hydrateCloudProgress(res.progress);
+      }
     });
+
+    const unsubUser = subscribeStudentAccount(() => {
+      setStudent(getStudentAccount());
+    });
+    const unsubModal = subscribeAuthModal((req) => {
+      setModalReq(req);
+      setModalOpen(true);
+    });
+    return () => {
+      unsubUser();
+      unsubModal();
+    };
   }, []);
 
   const normalizedPath = pathname.replace(/\/+$/, '') || '/';
@@ -97,8 +117,11 @@ export const AppleNav: React.FC = () => {
             <button
               type="button"
               className={`apple-nav-util-btn ${student ? 'has-profile' : ''}`}
-              onClick={() => setModalOpen(true)}
-              title="Set student name & class for progress sync"
+              onClick={() => {
+                setModalReq({ mode: 'login' });
+                setModalOpen(true);
+              }}
+              title={student ? 'Manage your student account' : 'Sign in or create account'}
             >
               <User size={13} />
               <span>{student ? `${student.className} · ${student.name.split(' ')[0]}` : 'Sign In'}</span>
@@ -109,7 +132,7 @@ export const AppleNav: React.FC = () => {
               className={`apple-nav-util-btn apple-nav-teacher-btn ${
                 normalizedPath === '/teacher' ? 'is-active' : ''
               }`}
-              title="Teacher Analytics & Class Management"
+              title="Teacher Studio"
             >
               <GraduationCap size={14} />
               <span>Teacher</span>
@@ -183,6 +206,7 @@ export const AppleNav: React.FC = () => {
               style={{ border: 'none', background: 'transparent', textAlign: 'left', width: '100%' }}
               onClick={() => {
                 setMenuOpen(false);
+                setModalReq({ mode: 'login' });
                 setModalOpen(true);
               }}
             >
@@ -190,7 +214,9 @@ export const AppleNav: React.FC = () => {
                 <User size={15} />
                 {student ? `${student.name} (${student.className})` : 'Student Sign In'}
               </span>
-              <span className="apple-nav-drawer-meta">Sync Progress</span>
+              <span className="apple-nav-drawer-meta">
+                {student ? 'Cloud Synced' : 'Save Progress'}
+              </span>
             </button>
             <Link
               to="/teacher"
@@ -198,7 +224,7 @@ export const AppleNav: React.FC = () => {
             >
               <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
                 <GraduationCap size={16} />
-                Teacher Dashboard
+                Teacher Studio
               </span>
               <span className="apple-nav-drawer-meta">Analytics &amp; Q&amp;A</span>
             </Link>
@@ -208,8 +234,10 @@ export const AppleNav: React.FC = () => {
 
       <StudentBadgeModal
         open={modalOpen}
+        initialMode={modalReq.mode ?? 'login'}
+        reason={modalReq.reason}
         onClose={() => setModalOpen(false)}
-        onSaved={(p) => setStudent(p)}
+        onSaved={(acc) => setStudent(acc)}
       />
     </>
   );

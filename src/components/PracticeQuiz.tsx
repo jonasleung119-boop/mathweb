@@ -8,6 +8,7 @@ import {
   Lightbulb,
   RotateCcw,
   Sparkles,
+  UserPlus,
   XCircle,
 } from 'lucide-react';
 import { ChapterId } from '../data/chapters';
@@ -15,7 +16,10 @@ import { useProgress } from '../lib/progress';
 import {
   CustomQuestionItem,
   fetchChapterCustomQuestions,
+  getStudentAccount,
+  openAuthModal,
   submitQuizAttempt,
+  subscribeStudentAccount,
 } from '../lib/api';
 import { RichMathText } from './MathFormula';
 import { APPLE_EASE, SuccessBurst } from './MotionPrimitives';
@@ -43,14 +47,27 @@ export const PracticeQuiz: React.FC<PracticeQuizProps> = ({
   title,
   questions,
 }) => {
-  const { recordQuizResult, progress } = useProgress();
+  const { recordQuizResult, progress, completedQuizzesCount, totalChapters } = useProgress();
   const [extraQuestions, setExtraQuestions] = useState<CustomQuestionItem[]>([]);
   const [currentIdx, setCurrentIdx] = useState(0);
   const [answers, setAnswers] = useState<Record<number, number>>({});
   const [showHint, setShowHint] = useState(false);
   const [finished, setFinished] = useState(false);
-  const [syncState, setSyncState] = useState<'idle' | 'synced' | 'local'>('idle');
+  const [syncState, setSyncState] = useState<'idle' | 'synced' | 'guest'>('idle');
+  const [showSavePrompt, setShowSavePrompt] = useState(false);
   const [burstKey, setBurstKey] = useState(0);
+  const [signedInUser, setSignedInUser] = useState(() => getStudentAccount());
+
+  useEffect(() => {
+    return subscribeStudentAccount(() => {
+      const next = getStudentAccount();
+      setSignedInUser(next);
+      if (next) {
+        setSyncState('synced');
+        setShowSavePrompt(false);
+      }
+    });
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -123,8 +140,20 @@ export const PracticeQuiz: React.FC<PracticeQuizProps> = ({
         total: allQuestions.length,
         answers: details,
       })
-        .then((res) => setSyncState(res.synced ? 'synced' : 'local'))
-        .catch(() => setSyncState('local'));
+        .then((res) => {
+          if (res.synced) {
+            setSyncState('synced');
+          } else if (res.requiresSignIn) {
+            setSyncState('guest');
+            setShowSavePrompt(true);
+          }
+        })
+        .catch(() => {
+          if (!getStudentAccount()) {
+            setSyncState('guest');
+            setShowSavePrompt(true);
+          }
+        });
     }
   };
 
@@ -134,7 +163,10 @@ export const PracticeQuiz: React.FC<PracticeQuizProps> = ({
     setShowHint(false);
     setFinished(false);
     setSyncState('idle');
+    setShowSavePrompt(false);
   };
+
+  const allSixDone = completedQuizzesCount >= totalChapters;
 
   if (finished) {
     const radius = 56;
@@ -229,16 +261,68 @@ export const PracticeQuiz: React.FC<PracticeQuizProps> = ({
                 Best recorded score:{' '}
                 <strong className="tabular-nums">{Math.max(bestPercent, percent)}%</strong>
               </span>
-              {syncState !== 'idle' && (
-                <span className="sync-status-pill">
+              {signedInUser && syncState === 'synced' && (
+                <span className="sync-status-pill" style={{ background: 'var(--apple-green-soft)', color: 'var(--apple-green)', borderColor: 'transparent' }}>
                   <Cloud size={12} />
-                  <span>
-                    {syncState === 'synced' ? 'Synced to Teacher Dashboard' : 'Saved locally'}
-                  </span>
+                  <span>Saved to {signedInUser.name}&apos;s account</span>
                 </span>
               )}
             </p>
           </div>
+
+          {/* Ask Guest Student After Finishing: Would you like to save your progress? */}
+          <AnimatePresence>
+            {!signedInUser && showSavePrompt && (
+              <motion.div
+                initial={{ opacity: 0, y: 12, scale: 0.98 }}
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                exit={{ opacity: 0, y: -8 }}
+                transition={{ duration: 0.35, ease: APPLE_EASE }}
+                className="save-progress-card"
+              >
+                <div className="save-progress-card-head">
+                  <span className="save-progress-card-icon">
+                    <Cloud size={18} />
+                  </span>
+                  <div style={{ textAlign: 'left' }}>
+                    <strong>
+                      {allSixDone
+                        ? 'You finished all 6 chapters! Would you like to save your progress?'
+                        : 'Would you like to save your progress?'}
+                    </strong>
+                    <p>
+                      Create a free student account or sign in so your scores are saved to the
+                      cloud and shared with your teacher across devices.
+                    </p>
+                  </div>
+                </div>
+                <div className="save-progress-card-actions">
+                  <motion.button
+                    whileHover={{ scale: 1.02 }}
+                    whileTap={{ scale: 0.97 }}
+                    type="button"
+                    className="apple-pill-btn apple-pill-btn--primary"
+                    onClick={() =>
+                      openAuthModal({
+                        mode: 'register',
+                        reason: 'Create an account or sign in to save your completed quiz scores to the cloud.',
+                      })
+                    }
+                  >
+                    <UserPlus size={15} />
+                    <span>Yes, Save My Progress</span>
+                  </motion.button>
+                  <button
+                    type="button"
+                    className="apple-pill-btn apple-pill-btn--secondary"
+                    onClick={() => setShowSavePrompt(false)}
+                  >
+                    <span>Not now</span>
+                  </button>
+                </div>
+              </motion.div>
+            )}
+          </AnimatePresence>
 
           <div className="quiz-review-list">
             {allQuestions.map((q, idx) => {
@@ -272,16 +356,34 @@ export const PracticeQuiz: React.FC<PracticeQuizProps> = ({
             })}
           </div>
 
-          <motion.button
-            whileHover={{ scale: 1.02 }}
-            whileTap={{ scale: 0.97 }}
-            type="button"
-            className="apple-pill-btn apple-pill-btn--primary"
-            onClick={handleRetry}
-          >
-            <RotateCcw size={15} />
-            <span>Try Quiz Again</span>
-          </motion.button>
+          <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', justifyContent: 'center' }}>
+            <motion.button
+              whileHover={{ scale: 1.02 }}
+              whileTap={{ scale: 0.97 }}
+              type="button"
+              className="apple-pill-btn apple-pill-btn--primary"
+              onClick={handleRetry}
+            >
+              <RotateCcw size={15} />
+              <span>Try Quiz Again</span>
+            </motion.button>
+
+            {!signedInUser && !showSavePrompt && (
+              <button
+                type="button"
+                className="apple-pill-btn apple-pill-btn--secondary"
+                onClick={() =>
+                  openAuthModal({
+                    mode: 'register',
+                    reason: 'Save your completed quiz scores permanently to your account.',
+                  })
+                }
+              >
+                <Cloud size={15} />
+                <span>Save Progress to Account</span>
+              </button>
+            )}
+          </div>
         </div>
       </motion.div>
     );

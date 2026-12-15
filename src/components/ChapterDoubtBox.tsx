@@ -12,7 +12,7 @@ import { ChapterId, getChapter } from '../data/chapters';
 import {
   DoubtItem,
   fetchChapterDoubts,
-  getStudentProfile,
+  getStudentAccount,
   submitDoubt,
 } from '../lib/api';
 import { RichMathText } from './MathFormula';
@@ -34,10 +34,10 @@ export const ChapterDoubtBox: React.FC<ChapterDoubtBoxProps> = ({ chapterId }) =
   const [statusMsg, setStatusMsg] = useState('');
 
   useEffect(() => {
-    const profile = getStudentProfile();
-    if (profile) {
-      setNameInput(profile.name);
-      setClassInput(profile.className);
+    const account = getStudentAccount();
+    if (account) {
+      setNameInput(account.name);
+      setClassInput(account.className);
     }
     let active = true;
     fetchChapterDoubts(chapterId)
@@ -59,21 +59,17 @@ export const ChapterDoubtBox: React.FC<ChapterDoubtBoxProps> = ({ chapterId }) =
     setSubmitting(true);
     setStatusMsg('');
     try {
-      const profile = getStudentProfile();
+      const account = getStudentAccount();
       const res = await submitDoubt({
         chapterId,
         question: question.trim(),
         isAnonymous,
-        studentName: profile?.name || nameInput.trim() || 'Student',
-        className: profile?.className || classInput.trim() || '2A',
+        studentName: account?.name || nameInput.trim() || 'Student',
+        className: account?.className || classInput.trim() || '2A',
       });
       setDoubts((prev) => [res.doubt, ...prev]);
       setQuestion('');
-      setStatusMsg(
-        res.synced
-          ? 'Submitted! Your teacher will reply in the Teacher Dashboard.'
-          : 'Saved locally! Connect the Cloudflare Worker API to sync live with your teacher.'
-      );
+      setStatusMsg('Submitted! Your teacher will reply in the Teacher Studio.');
     } catch {
       setStatusMsg('Could not submit your question. Please try again.');
     } finally {
@@ -81,7 +77,7 @@ export const ChapterDoubtBox: React.FC<ChapterDoubtBoxProps> = ({ chapterId }) =
     }
   };
 
-  const hasProfile = Boolean(getStudentProfile());
+  const hasProfile = Boolean(getStudentAccount());
 
   return (
     <SectionBand
