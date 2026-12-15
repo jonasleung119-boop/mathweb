@@ -3,6 +3,7 @@
   "name": "mathweb-api",
   "main": "src/index.ts",
   "compatibility_date": "2025-03-10",
+  "workers_dev": true,
   "observability": {
     "enabled": true
   },

@@ -239,11 +239,19 @@ export function setTeacherToken(token: string | null) {
   }
 }
 
+const FALLBACK_WORKER_URL = 'https://mathweb-api.jonasleung119.workers.dev';
+let activeBaseOverride: string | null = null;
+
 async function apiFetch<T>(
   path: string,
   options?: RequestInit & { auth?: 'student' | 'teacher' }
 ): Promise<T> {
-  const base = getApiBaseUrl();
+  const primary = activeBaseOverride || getApiBaseUrl();
+  const candidates =
+    primary && primary !== FALLBACK_WORKER_URL && !primary.includes('127.0.0.1') && !primary.includes('localhost')
+      ? [primary, FALLBACK_WORKER_URL]
+      : [primary];
+
   const headers: Record<string, string> = {
     'Content-Type': 'application/json',
     ...((options?.headers as Record<string, string>) || {}),
@@ -255,10 +263,25 @@ async function apiFetch<T>(
     const token = getStudentToken();
     if (token) headers.Authorization = `Bearer ${token}`;
   }
-  const res = await fetch(`${base}${path}`, {
-    ...options,
-    headers,
-  });
+
+  let res: Response | null = null;
+  let lastErr: unknown;
+  for (const base of candidates) {
+    try {
+      res = await fetch(`${base}${path}`, {
+        ...options,
+        headers,
+      });
+      if (base !== primary) activeBaseOverride = base;
+      break;
+    } catch (err) {
+      lastErr = err;
+    }
+  }
+
+  if (!res) {
+    throw lastErr instanceof Error ? lastErr : new Error('Network request failed');
+  }
   if (!res.ok) {
     const errBody = (await res.json().catch(() => ({}))) as { error?: string };
     throw new Error(errBody.error || `HTTP ${res.status}`);
@@ -479,12 +502,19 @@ export async function fetchTeacherOverview(): Promise<TeacherOverviewData> {
 }
 
 export async function downloadTeacherCsv() {
-  const base = getApiBaseUrl();
+  const base = activeBaseOverride || getApiBaseUrl();
   const token = getTeacherToken();
   if (!token) throw new Error('Unauthorized');
-  const res = await fetch(`${base}/api/teacher/export.csv`, {
-    headers: { Authorization: `Bearer ${token}` },
-  });
+  let res: Response;
+  try {
+    res = await fetch(`${base}/api/teacher/export.csv`, {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+  } catch {
+    res = await fetch(`${FALLBACK_WORKER_URL}/api/teacher/export.csv`, {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+  }
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
   const blob = await res.blob();
   const url = URL.createObjectURL(blob);
