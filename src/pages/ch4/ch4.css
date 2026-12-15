@@ -1,0 +1,549 @@
+/* ==========================================================================
+   Chapter 4: Algebraic Fractions & Formulae — Scoped Styles (.ch4-*)
+   ========================================================================== */
+
+.ch4-classify-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+  margin-bottom: 24px;
+}
+
+.ch4-classify-card {
+  border-radius: var(--radius-lg);
+  padding: 24px;
+  background: var(--bg-white);
+  border: 1px solid var(--border-subtle);
+  box-shadow: var(--shadow-card);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.ch4-classify-card--yes {
+  border-top: 3px solid var(--chapter-accent);
+}
+
+.ch4-classify-card--no {
+  border-top: 3px solid var(--apple-red);
+}
+
+.ch4-classify-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.ch4-classify-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 11px;
+  border-radius: var(--radius-pill);
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.ch4-classify-badge--yes {
+  background: var(--chapter-accent-soft);
+  color: var(--chapter-accent);
+}
+
+.ch4-classify-badge--no {
+  background: var(--apple-red-soft);
+  color: var(--apple-red);
+}
+
+.ch4-expr-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.ch4-expr-pill {
+  padding: 10px 16px;
+  border-radius: var(--radius-md);
+  background: var(--bg-gray);
+  border: 1px solid var(--border-subtle);
+  font-size: 1.05rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.ch4-classify-note {
+  margin: 0;
+  font-size: 0.9rem;
+  color: var(--text-secondary);
+  line-height: 1.55;
+}
+
+/* Back-to-basics warning banner (Page 1 WS 36/45 remark) */
+.ch4-basics-strip {
+  margin-top: 24px;
+  padding: 22px 26px;
+  border-radius: var(--radius-lg);
+  background: var(--bg-gray);
+  border: 1px solid var(--border-subtle);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+  gap: 24px;
+  align-items: center;
+}
+
+.ch4-basics-title {
+  font-family: var(--font-display);
+  font-size: 1.0625rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  margin: 0 0 8px;
+  color: var(--text-primary);
+}
+
+.ch4-basics-desc {
+  margin: 0;
+  font-size: 0.9125rem;
+  color: var(--text-secondary);
+  line-height: 1.55;
+}
+
+.ch4-basics-compare {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.ch4-basics-box {
+  padding: 14px 16px;
+  border-radius: var(--radius-md);
+  background: var(--bg-white);
+  border: 1px solid var(--border-subtle);
+  text-align: center;
+  overflow-x: auto;
+}
+
+.ch4-basics-box--wrong {
+  border-color: rgba(215, 0, 21, 0.24);
+  background: var(--apple-red-soft);
+}
+
+.ch4-basics-box--right {
+  border-color: rgba(29, 131, 72, 0.24);
+  background: var(--apple-green-soft);
+}
+
+.ch4-basics-tag {
+  display: block;
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  margin-bottom: 6px;
+}
+
+.ch4-basics-box--wrong .ch4-basics-tag {
+  color: var(--apple-red);
+}
+
+.ch4-basics-box--right .ch4-basics-tag {
+  color: var(--apple-green);
+}
+
+/* 5-Step Change of Subject Playbook */
+.ch4-playbook-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 14px;
+  margin-top: 28px;
+}
+
+.ch4-playbook-step {
+  padding: 20px 18px;
+  border-radius: var(--radius-lg);
+  background: var(--bg-white);
+  border: 1px solid var(--border-subtle);
+  box-shadow: var(--shadow-card);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.ch4-playbook-num {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: var(--chapter-accent);
+  color: #ffffff;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.ch4-playbook-title {
+  font-family: var(--font-display);
+  font-size: 0.96rem;
+  font-weight: 700;
+  letter-spacing: -0.015em;
+  margin: 0;
+  color: var(--text-primary);
+}
+
+.ch4-playbook-desc {
+  margin: 0;
+  font-size: 0.84rem;
+  color: var(--text-secondary);
+  line-height: 1.5;
+}
+
+/* ==========================================================================
+   Dark Interactive Labs (Fraction Workshop & Formula Studio)
+   ========================================================================== */
+
+.ch4-lab-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.ch4-lab-preset-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.ch4-lab-preset-btn {
+  width: 100%;
+  text-align: left;
+  padding: 12px 14px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-dark-subtle);
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--text-on-dark);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  transition: background-color 160ms var(--ease-apple), border-color 160ms var(--ease-apple), transform 140ms var(--ease-spring);
+}
+
+.ch4-lab-preset-btn:hover {
+  background: rgba(255, 255, 255, 0.08);
+  border-color: var(--border-dark-hairline);
+}
+
+.ch4-lab-preset-btn.is-active {
+  background: color-mix(in srgb, var(--chapter-accent) 24%, rgba(255, 255, 255, 0.04));
+  border-color: var(--chapter-accent-dark);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--chapter-accent-dark) 40%, transparent);
+}
+
+.ch4-lab-preset-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.ch4-lab-preset-name {
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: #ffffff;
+}
+
+.ch4-lab-preset-tag {
+  font-size: 0.68rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--chapter-accent-dark);
+  padding: 2px 8px;
+  border-radius: var(--radius-pill);
+  background: rgba(56, 189, 248, 0.14);
+}
+
+.ch4-lab-preset-expr {
+  font-size: 0.84rem;
+  color: var(--text-on-dark-muted);
+  overflow-x: auto;
+}
+
+/* Step progress rail */
+.ch4-step-rail {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.ch4-step-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--border-dark-subtle);
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--text-on-dark-muted);
+  font-size: 0.76rem;
+  font-weight: 600;
+  transition: all 160ms var(--ease-apple);
+}
+
+.ch4-step-pill:hover {
+  color: #ffffff;
+  border-color: var(--border-dark-hairline);
+}
+
+.ch4-step-pill.is-done {
+  background: rgba(48, 209, 88, 0.12);
+  border-color: rgba(48, 209, 88, 0.3);
+  color: #86efac;
+}
+
+.ch4-step-pill.is-active {
+  background: var(--chapter-accent);
+  border-color: var(--chapter-accent-dark);
+  color: #ffffff;
+}
+
+/* Main interactive stage card */
+.ch4-stage-canvas {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.ch4-stage-prev {
+  padding: 12px 16px;
+  border-radius: var(--radius-sm);
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px dashed var(--border-dark-subtle);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  color: var(--text-on-dark-muted);
+}
+
+.ch4-stage-prev-label {
+  font-size: 0.72rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--text-on-dark-muted);
+}
+
+.ch4-stage-arrow-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+}
+
+.ch4-move-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 14px;
+  border-radius: var(--radius-pill);
+  background: rgba(56, 189, 248, 0.16);
+  border: 1px solid rgba(56, 189, 248, 0.35);
+  color: #7dd3fc;
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+.ch4-move-badge--final {
+  background: rgba(48, 209, 88, 0.16);
+  border-color: rgba(48, 209, 88, 0.38);
+  color: #86efac;
+}
+
+.ch4-stage-hero {
+  padding: 26px 20px;
+  border-radius: var(--radius-md);
+  background: radial-gradient(
+      600px 220px at 50% 0%,
+      rgba(56, 189, 248, 0.12),
+      transparent 75%
+    ),
+    rgba(255, 255, 255, 0.045);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  text-align: center;
+  overflow-x: auto;
+  min-height: 112px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+}
+
+.ch4-stage-math {
+  font-size: clamp(1.22rem, 2.3vw, 1.65rem);
+  color: #ffffff;
+  max-width: 100%;
+}
+
+.ch4-stage-caption {
+  font-size: 0.78rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--chapter-accent-dark);
+}
+
+.ch4-legal-box {
+  padding: 15px 18px;
+  border-radius: var(--radius-sm);
+  background: rgba(255, 255, 255, 0.05);
+  border-left: 3px solid var(--chapter-accent-dark);
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.ch4-legal-label {
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: #7dd3fc;
+}
+
+.ch4-legal-text {
+  margin: 0;
+  font-size: 0.9125rem;
+  line-height: 1.55;
+  color: var(--text-on-dark);
+}
+
+.ch4-nav-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.ch4-nav-btns {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+/* Lab 2: Formula & Change of Subject Visualizers */
+.ch4-sub-cards {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.ch4-sub-card {
+  padding: 18px;
+  border-radius: var(--radius-md);
+  background: rgba(255, 255, 255, 0.045);
+  border: 1px solid var(--border-dark-subtle);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+.ch4-sub-card--accent {
+  border-color: rgba(56, 189, 248, 0.35);
+  background: rgba(56, 189, 248, 0.07);
+}
+
+.ch4-sub-card--verify {
+  border-color: rgba(48, 209, 88, 0.35);
+  background: rgba(48, 209, 88, 0.07);
+}
+
+.ch4-sub-tag {
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--text-on-dark-muted);
+}
+
+.ch4-sub-card--accent .ch4-sub-tag {
+  color: #7dd3fc;
+}
+
+.ch4-sub-card--verify .ch4-sub-tag {
+  color: #86efac;
+}
+
+.ch4-sub-math {
+  font-size: 1.05rem;
+  color: #ffffff;
+  overflow-x: auto;
+}
+
+.ch4-sub-result {
+  font-family: var(--font-display);
+  font-size: 1.35rem;
+  font-weight: 700;
+  color: #ffffff;
+  font-variant-numeric: tabular-nums;
+}
+
+.ch4-diagram-box {
+  padding: 16px;
+  border-radius: var(--radius-md);
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid var(--border-dark-subtle);
+}
+
+.ch4-match-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 12px;
+  border-radius: var(--radius-pill);
+  background: rgba(48, 209, 88, 0.16);
+  border: 1px solid rgba(48, 209, 88, 0.35);
+  color: #86efac;
+  font-size: 0.78rem;
+  font-weight: 600;
+}
+
+/* ==========================================================================
+   Responsive Adjustments (<= 960px and <= 640px / 390px mobile)
+   ========================================================================== */
+
+@media (max-width: 960px) {
+  .ch4-playbook-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .ch4-basics-strip {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 680px) {
+  .ch4-classify-grid,
+  .ch4-basics-compare,
+  .ch4-sub-cards,
+  .ch4-playbook-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .ch4-stage-hero {
+    padding: 20px 14px;
+  }
+
+  .ch4-basics-strip {
+    padding: 18px;
+  }
+}

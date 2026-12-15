@@ -1,0 +1,563 @@
+/* ==========================================================================
+   Chapter 5: Linear Equations in Two Unknowns — Scoped Visual Styles
+   ========================================================================== */
+
+.ch5-line1-color {
+  color: #ff9f0a;
+}
+
+.ch5-line2-color {
+  color: #64d2ff;
+}
+
+.ch5-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.ch5-card-title {
+  font-family: var(--font-display);
+  font-size: 1.25rem;
+  font-weight: 700;
+  letter-spacing: -0.024em;
+  line-height: 1.22;
+  margin: 0 0 10px;
+  color: var(--text-primary);
+}
+
+.ch5-card-lead {
+  font-size: 0.95rem;
+  line-height: 1.56;
+  color: var(--text-secondary);
+  margin: 0 0 16px;
+}
+
+.ch5-pill-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+/* Linear vs Non-linear comparison list */
+.ch5-check-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+.ch5-check-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 14px;
+  border-radius: var(--radius-sm);
+  background: var(--bg-canvas);
+  border: 1px solid var(--border-subtle);
+  font-size: 0.9rem;
+}
+
+.ch5-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 10px;
+  border-radius: var(--radius-pill);
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.ch5-badge--yes {
+  background: var(--apple-green-soft);
+  color: var(--apple-green);
+}
+
+.ch5-badge--no {
+  background: var(--apple-red-soft);
+  color: var(--apple-red);
+}
+
+.ch5-badge--accent {
+  background: var(--chapter-accent-soft);
+  color: var(--chapter-accent);
+}
+
+.ch5-badge--dark-accent {
+  background: rgba(255, 159, 10, 0.16);
+  color: #ffb340;
+}
+
+.ch5-badge--dark-cyan {
+  background: rgba(100, 210, 255, 0.16);
+  color: #64d2ff;
+}
+
+.ch5-badge--dark-green {
+  background: rgba(48, 209, 88, 0.16);
+  color: #30d158;
+}
+
+.ch5-badge--dark-red {
+  background: rgba(255, 69, 58, 0.16);
+  color: #ff6961;
+}
+
+/* 4-step graph plotting strip */
+.ch5-step-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ch5-step-item {
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr);
+  gap: 12px;
+  align-items: start;
+  font-size: 0.92rem;
+  line-height: 1.5;
+  color: var(--text-secondary);
+}
+
+.ch5-step-num {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: var(--chapter-accent-soft);
+  color: var(--chapter-accent);
+  font-size: 0.78rem;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+/* Mini concept SVG frame */
+.ch5-mini-figure {
+  width: 100%;
+  border-radius: var(--radius-md);
+  background: var(--bg-canvas);
+  border: 1px solid var(--border-subtle);
+  padding: 12px;
+  overflow: hidden;
+}
+
+/* Special cases 3-card geometry showcase */
+.ch5-case-svg-wrap {
+  width: 100%;
+  border-radius: var(--radius-md);
+  background: #141416;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  padding: 10px;
+  margin: 12px 0 16px;
+}
+
+.ch5-case-formula {
+  padding: 12px 14px;
+  border-radius: var(--radius-sm);
+  background: var(--bg-gray);
+  border: 1px solid var(--border-subtle);
+  text-align: center;
+  margin-bottom: 12px;
+  overflow-x: auto;
+}
+
+.band-gray .ch5-case-formula {
+  background: var(--bg-canvas);
+}
+
+/* ==========================================================================
+   Lab 1: Live Simultaneous Line Grapher
+   ========================================================================== */
+
+.ch5-preset-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.ch5-line-panel {
+  padding: 14px 16px;
+  border-radius: var(--radius-md);
+  background: rgba(255, 255, 255, 0.035);
+  border: 1px solid var(--border-dark-subtle);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.ch5-line-panel--l1 {
+  border-left: 3px solid #ff9f0a;
+}
+
+.ch5-line-panel--l2 {
+  border-left: 3px solid #64d2ff;
+}
+
+.ch5-line-panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.ch5-line-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.ch5-line-swatch {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.ch5-line-eq {
+  font-size: 0.96rem;
+  color: #ffffff;
+  font-weight: 600;
+}
+
+.ch5-slider-l1::-webkit-slider-thumb {
+  border-color: #ff9f0a !important;
+}
+
+.ch5-slider-l1::-moz-range-thumb {
+  border-color: #ff9f0a !important;
+}
+
+.ch5-slider-l2::-webkit-slider-thumb {
+  border-color: #64d2ff !important;
+}
+
+.ch5-slider-l2::-moz-range-thumb {
+  border-color: #64d2ff !important;
+}
+
+.ch5-graph-stage {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.ch5-svg-frame {
+  position: relative;
+  width: 100%;
+  max-width: 560px;
+  margin: 0 auto;
+  border-radius: var(--radius-md);
+  background: radial-gradient(circle at 50% 45%, #1c1c20 0%, #101012 100%);
+  border: 1px solid var(--border-dark-subtle);
+  padding: 10px;
+}
+
+.ch5-status-banner {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 14px 16px;
+  border-radius: var(--radius-md);
+  font-size: 0.9rem;
+  line-height: 1.5;
+}
+
+.ch5-status-banner--unique {
+  background: rgba(48, 209, 88, 0.11);
+  border: 1px solid rgba(48, 209, 88, 0.28);
+  color: #e9fcef;
+}
+
+.ch5-status-banner--none {
+  background: rgba(255, 69, 58, 0.12);
+  border: 1px solid rgba(255, 69, 58, 0.3);
+  color: #ffe9e7;
+}
+
+.ch5-status-banner--infinite {
+  background: rgba(100, 210, 255, 0.12);
+  border: 1px solid rgba(100, 210, 255, 0.3);
+  color: #e6f8ff;
+}
+
+.ch5-tables-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.ch5-mini-table-card {
+  border-radius: var(--radius-md);
+  background: rgba(255, 255, 255, 0.035);
+  border: 1px solid var(--border-dark-subtle);
+  padding: 12px 14px;
+  min-width: 0;
+}
+
+.ch5-mini-table-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 10px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--text-on-dark-muted);
+}
+
+.ch5-val-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.84rem;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+.ch5-val-table th,
+.ch5-val-table td {
+  padding: 7px 6px;
+  border: 1px solid var(--border-dark-subtle);
+}
+
+.ch5-val-table th {
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--text-on-dark-muted);
+  font-weight: 600;
+  width: 34px;
+}
+
+.ch5-val-table td {
+  color: #ffffff;
+  font-weight: 500;
+}
+
+@keyframes ch5PulseRing {
+  0% {
+    transform: scale(1);
+    opacity: 0.75;
+  }
+  70% {
+    transform: scale(2.1);
+    opacity: 0;
+  }
+  100% {
+    transform: scale(2.1);
+    opacity: 0;
+  }
+}
+
+.ch5-intersection-pulse {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: ch5PulseRing 2s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+
+/* ==========================================================================
+   Lab 2: Substitution vs. Elimination Studio
+   ========================================================================== */
+
+.ch5-studio-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+}
+
+.ch5-studio-system-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 18px 22px;
+  border-radius: var(--radius-md);
+  background: rgba(255, 255, 255, 0.045);
+  border: 1px solid var(--border-dark-subtle);
+  margin-bottom: 18px;
+}
+
+.ch5-method-grid {
+  display: grid;
+  gap: 18px;
+}
+
+.ch5-method-grid--compare {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.ch5-method-grid--single {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.ch5-method-col {
+  border-radius: var(--radius-md);
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid var(--border-dark-subtle);
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+}
+
+.ch5-method-col--recommended {
+  border-color: rgba(255, 159, 10, 0.45);
+  background: linear-gradient(
+    180deg,
+    rgba(255, 159, 10, 0.08) 0%,
+    rgba(255, 255, 255, 0.025) 42%
+  );
+}
+
+.ch5-method-col-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--border-dark-subtle);
+}
+
+.ch5-method-name {
+  font-family: var(--font-display);
+  font-size: 1.08rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: #ffffff;
+  margin: 0;
+}
+
+.ch5-solver-steps {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.ch5-solver-step {
+  display: grid;
+  grid-template-columns: 26px minmax(0, 1fr);
+  gap: 12px;
+  align-items: start;
+  padding: 12px 14px;
+  border-radius: var(--radius-sm);
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid var(--border-dark-subtle);
+  transition: border-color 180ms var(--ease-apple), background-color 180ms var(--ease-apple), opacity 180ms var(--ease-apple);
+}
+
+.ch5-solver-step--active {
+  border-color: rgba(255, 159, 10, 0.55);
+  background: rgba(255, 159, 10, 0.11);
+}
+
+.ch5-solver-step--dim {
+  opacity: 0.32;
+}
+
+.ch5-solver-idx {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.1);
+  color: #ffffff;
+  font-size: 0.74rem;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.ch5-solver-step--active .ch5-solver-idx {
+  background: #ff9f0a;
+  color: #000000;
+}
+
+.ch5-solver-step-title {
+  font-size: 0.74rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--chapter-accent-dark);
+  margin-bottom: 4px;
+}
+
+.ch5-solver-step-math {
+  font-size: 0.98rem;
+  color: #ffffff;
+  overflow-x: auto;
+  margin-bottom: 4px;
+}
+
+.ch5-solver-step-note {
+  font-size: 0.84rem;
+  line-height: 1.48;
+  color: var(--text-on-dark-muted);
+}
+
+.ch5-playback-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-top: 4px;
+}
+
+.ch5-playback-progress {
+  width: 100%;
+  height: 5px;
+  border-radius: var(--radius-pill);
+  background: rgba(255, 255, 255, 0.1);
+  overflow: hidden;
+}
+
+.ch5-playback-fill {
+  height: 100%;
+  border-radius: var(--radius-pill);
+  background: linear-gradient(90deg, #ff7a2f, #ff9f0a);
+  transition: width 240ms var(--ease-spring);
+}
+
+/* Responsive tweaks for 390px mobile */
+@media (max-width: 860px) {
+  .ch5-method-grid--compare {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 640px) {
+  .ch5-tables-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .ch5-check-row {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .ch5-studio-system-banner {
+    padding: 14px 16px;
+  }
+
+  .ch5-method-col {
+    padding: 15px;
+  }
+}
