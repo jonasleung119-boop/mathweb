@@ -32,6 +32,8 @@ jobs:
         run: npm ci
 
       - name: Build site
+        env:
+          VITE_API_BASE_URL: https://math-api.jonasleung119.dev
         run: npm run build
 
       - name: Setup Pages

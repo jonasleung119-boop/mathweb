@@ -115,7 +115,7 @@ export function getApiBaseUrl(): string {
   ) {
     return 'http://127.0.0.1:8787';
   }
-  return '';
+  return 'https://math-api.jonasleung119.dev';
 }
 
 export function setApiBaseUrlOverride(url: string) {

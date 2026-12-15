@@ -323,7 +323,7 @@ export const TeacherDashboardPage: React.FC = () => {
                   <input
                     type="url"
                     className="apple-input"
-                    placeholder="https://api.math.jonasleung119.dev"
+                    placeholder="https://math-api.jonasleung119.dev"
                     value={apiUrlDraft}
                     onChange={(e) => setApiUrlDraft(e.target.value)}
                   />
@@ -413,7 +413,7 @@ export const TeacherDashboardPage: React.FC = () => {
                 <input
                   type="url"
                   className="apple-input"
-                  placeholder="https://api.math.jonasleung119.dev (leave blank for auto/local)"
+                  placeholder="https://math-api.jonasleung119.dev (leave blank for default)"
                   value={apiUrlDraft}
                   onChange={(e) => setApiUrlDraft(e.target.value)}
                 />

@@ -6,6 +6,12 @@
   "observability": {
     "enabled": true
   },
+  "routes": [
+    {
+      "pattern": "math-api.jonasleung119.dev",
+      "custom_domain": true
+    }
+  ],
   "vars": {
     "ALLOWED_ORIGINS": "https://math.jonasleung119.dev,http://localhost:5173,http://localhost:4173,http://127.0.0.1:5173"
   },
@@ -13,7 +19,7 @@
     {
       "binding": "DB",
       "database_name": "mathweb-db",
-      "database_id": "00000000-0000-0000-0000-000000000000",
+      "database_id": "2e2db255-116e-4fff-8df0-5bc643d74e4f",
       "migrations_dir": "migrations"
     }
   ]
