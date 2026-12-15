@@ -1,6 +1,8 @@
-import React, { useState } from 'react';
+import React, { useId, useState } from 'react';
+import { AnimatePresence, motion } from 'framer-motion';
 import { CheckCircle2, ChevronRight, Eye, Lightbulb, RotateCcw } from 'lucide-react';
 import { MathFormula, RichMathText, isLikelyPureLatex } from './MathFormula';
+import { APPLE_EASE, APPLE_SPRING_SNAPPY } from './MotionPrimitives';
 
 export interface WorkedStep {
   label?: string;
@@ -44,6 +46,7 @@ export const WorkedExampleCard: React.FC<WorkedExampleCardProps> = ({
   instantDrill,
   className = '',
 }) => {
+  const segId = useId();
   const [mode, setMode] = useState<'example' | 'drill'>('example');
   const [revealedCount, setRevealedCount] = useState(0);
   const [showDrillHint, setShowDrillHint] = useState(false);
@@ -52,7 +55,13 @@ export const WorkedExampleCard: React.FC<WorkedExampleCardProps> = ({
   const allRevealed = revealedCount >= steps.length;
 
   return (
-    <article className={`worked-card ${className}`.trim()}>
+    <motion.article
+      initial={{ opacity: 0, y: 20 }}
+      whileInView={{ opacity: 1, y: 0 }}
+      viewport={{ once: true, amount: 0.1 }}
+      transition={{ duration: 0.5, ease: APPLE_EASE }}
+      className={`worked-card ${className}`.trim()}
+    >
       <div className="worked-card-header">
         <div className="worked-card-heading">
           <span className="worked-num-badge">Example {number}</span>
@@ -60,180 +69,244 @@ export const WorkedExampleCard: React.FC<WorkedExampleCardProps> = ({
         </div>
 
         {instantDrill && (
-          <div className="apple-segmented" role="tablist" aria-label="Example mode">
-            <button
-              type="button"
-              role="tab"
-              aria-selected={mode === 'example'}
-              className={`apple-segmented-btn ${mode === 'example' ? 'is-active' : ''}`}
-              onClick={() => setMode('example')}
-            >
-              Worked Example
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={mode === 'drill'}
-              className={`apple-segmented-btn ${mode === 'drill' ? 'is-active' : ''}`}
-              onClick={() => setMode('drill')}
-            >
-              Instant Drill
-            </button>
+          <div className="apple-segmented apple-segmented--motion" role="tablist" aria-label="Example mode">
+            {(['example', 'drill'] as const).map((tab) => {
+              const active = mode === tab;
+              return (
+                <button
+                  key={tab}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  className={`apple-segmented-btn ${active ? 'is-active' : ''}`}
+                  onClick={() => setMode(tab)}
+                >
+                  {active && (
+                    <motion.span
+                      layoutId={`worked-seg-${segId}`}
+                      className="apple-segmented-pill"
+                      transition={APPLE_SPRING_SNAPPY}
+                      aria-hidden="true"
+                    />
+                  )}
+                  <span style={{ position: 'relative', zIndex: 1 }}>
+                    {tab === 'example' ? 'Worked Example' : 'Instant Drill'}
+                  </span>
+                </button>
+              );
+            })}
           </div>
         )}
       </div>
 
-      {mode === 'example' ? (
-        <div className="worked-body">
-          <div className="worked-problem-box">
-            <RichMathText text={problem} />
-          </div>
-
-          {revealedCount > 0 && (
-            <div className="worked-steps">
-              {steps.slice(0, revealedCount).map((step, idx) => (
-                <div key={idx} className="worked-step">
-                  <div className="worked-step-index">{idx + 1}</div>
-                  <div className="worked-step-content">
-                    {step.label && (
-                      <span className="worked-step-label">{step.label}</span>
-                    )}
-                    {step.math && (
-                      <div className="worked-step-math">
-                        {step.math.includes('$') ? (
-                          <RichMathText text={step.math} />
-                        ) : (
-                          <MathFormula math={step.math} />
-                        )}
-                      </div>
-                    )}
-                    <div className="worked-step-note">
-                      <RichMathText text={step.note} />
-                    </div>
-                  </div>
-                </div>
-              ))}
+      <AnimatePresence mode="wait" initial={false}>
+        {mode === 'example' ? (
+          <motion.div
+            key="example"
+            initial={{ opacity: 0, y: 6 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -6 }}
+            transition={{ duration: 0.22, ease: APPLE_EASE }}
+            className="worked-body"
+          >
+            <div className="worked-problem-box">
+              <RichMathText text={problem} />
             </div>
-          )}
-
-          {allRevealed && (
-            <div className="worked-answer-box">
-              <CheckCircle2 size={18} color="#1d8348" />
-              <span className="worked-answer-tag">Final Answer</span>
-              <SmartMathValue value={finalAnswer} />
-            </div>
-          )}
-
-          <div className="worked-actions">
-            {!allRevealed && (
-              <button
-                type="button"
-                className="apple-pill-btn apple-pill-btn--primary"
-                onClick={() => setRevealedCount((c) => Math.min(steps.length, c + 1))}
-              >
-                <span>
-                  {revealedCount === 0
-                    ? `Reveal Step 1 of ${steps.length}`
-                    : `Reveal Next Step (${revealedCount + 1}/${steps.length})`}
-                </span>
-                <ChevronRight size={16} />
-              </button>
-            )}
-
-            {!allRevealed && (
-              <button
-                type="button"
-                className="apple-pill-btn apple-pill-btn--secondary"
-                onClick={() => setRevealedCount(steps.length)}
-              >
-                <Eye size={15} />
-                <span>Show All Steps</span>
-              </button>
-            )}
 
             {revealedCount > 0 && (
-              <button
-                type="button"
-                className="apple-pill-btn apple-pill-btn--secondary"
-                onClick={() => setRevealedCount(0)}
-              >
-                <RotateCcw size={15} />
-                <span>Reset</span>
-              </button>
-            )}
-
-            {instantDrill && allRevealed && (
-              <button
-                type="button"
-                className="apple-pill-btn apple-pill-btn--primary"
-                onClick={() => setMode('drill')}
-              >
-                <span>Try Instant Drill</span>
-                <ChevronRight size={16} />
-              </button>
-            )}
-          </div>
-        </div>
-      ) : (
-        instantDrill && (
-          <div className="worked-body">
-            <div className="worked-problem-box">
-              <RichMathText text={instantDrill.problem} />
-            </div>
-
-            {showDrillHint && instantDrill.hint && (
-              <div className="drill-hint-box">
-                <strong style={{ marginRight: 6, color: '#b25000' }}>Hint:</strong>
-                <RichMathText text={instantDrill.hint} />
+              <div className="worked-steps">
+                <AnimatePresence initial={false}>
+                  {steps.slice(0, revealedCount).map((step, idx) => (
+                    <motion.div
+                      key={idx}
+                      initial={{ opacity: 0, y: 12, scale: 0.985 }}
+                      animate={{ opacity: 1, y: 0, scale: 1 }}
+                      exit={{ opacity: 0, y: -8 }}
+                      transition={{ duration: 0.34, ease: APPLE_EASE }}
+                      className="worked-step"
+                    >
+                      <div className="worked-step-index">{idx + 1}</div>
+                      <div className="worked-step-content">
+                        {step.label && (
+                          <span className="worked-step-label">{step.label}</span>
+                        )}
+                        {step.math && (
+                          <div className="worked-step-math">
+                            {step.math.includes('$') ? (
+                              <RichMathText text={step.math} />
+                            ) : (
+                              <MathFormula math={step.math} />
+                            )}
+                          </div>
+                        )}
+                        <div className="worked-step-note">
+                          <RichMathText text={step.note} />
+                        </div>
+                      </div>
+                    </motion.div>
+                  ))}
+                </AnimatePresence>
               </div>
             )}
 
-            {showDrillSolution && (
-              <>
-                {instantDrill.steps && instantDrill.steps.length > 0 && (
-                  <div className="worked-steps">
-                    {instantDrill.steps.map((line, i) => (
-                      <div key={i} className="worked-step">
-                        <div className="worked-step-index">{i + 1}</div>
-                        <div className="worked-step-content">
-                          <SmartMathValue value={line} />
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                )}
-                <div className="worked-answer-box">
+            <AnimatePresence>
+              {allRevealed && (
+                <motion.div
+                  initial={{ opacity: 0, y: 10, scale: 0.97 }}
+                  animate={{ opacity: 1, y: 0, scale: 1 }}
+                  exit={{ opacity: 0, scale: 0.97 }}
+                  transition={{ duration: 0.36, ease: APPLE_EASE }}
+                  className="worked-answer-box"
+                >
                   <CheckCircle2 size={18} color="#1d8348" />
-                  <span className="worked-answer-tag">Drill Answer</span>
-                  <SmartMathValue value={instantDrill.answer} />
-                </div>
-              </>
-            )}
+                  <span className="worked-answer-tag">Final Answer</span>
+                  <SmartMathValue value={finalAnswer} />
+                </motion.div>
+              )}
+            </AnimatePresence>
 
             <div className="worked-actions">
-              <button
-                type="button"
-                className="apple-pill-btn apple-pill-btn--primary"
-                onClick={() => setShowDrillSolution((v) => !v)}
-              >
-                <Eye size={15} />
-                <span>{showDrillSolution ? 'Hide Solution' : 'Reveal Solution'}</span>
-              </button>
+              {!allRevealed && (
+                <motion.button
+                  whileHover={{ scale: 1.02 }}
+                  whileTap={{ scale: 0.97 }}
+                  type="button"
+                  className="apple-pill-btn apple-pill-btn--primary"
+                  onClick={() => setRevealedCount((c) => Math.min(steps.length, c + 1))}
+                >
+                  <span>
+                    {revealedCount === 0
+                      ? `Reveal Step 1 of ${steps.length}`
+                      : `Reveal Next Step (${revealedCount + 1}/${steps.length})`}
+                  </span>
+                  <ChevronRight size={16} />
+                </motion.button>
+              )}
 
-              {instantDrill.hint && (
-                <button
+              {!allRevealed && (
+                <motion.button
+                  whileTap={{ scale: 0.97 }}
                   type="button"
                   className="apple-pill-btn apple-pill-btn--secondary"
-                  onClick={() => setShowDrillHint((v) => !v)}
+                  onClick={() => setRevealedCount(steps.length)}
                 >
-                  <Lightbulb size={15} />
-                  <span>{showDrillHint ? 'Hide Hint' : 'Show Hint'}</span>
-                </button>
+                  <Eye size={15} />
+                  <span>Show All Steps</span>
+                </motion.button>
+              )}
+
+              {revealedCount > 0 && (
+                <motion.button
+                  whileTap={{ scale: 0.97 }}
+                  type="button"
+                  className="apple-pill-btn apple-pill-btn--secondary"
+                  onClick={() => setRevealedCount(0)}
+                >
+                  <RotateCcw size={15} />
+                  <span>Reset</span>
+                </motion.button>
+              )}
+
+              {instantDrill && allRevealed && (
+                <motion.button
+                  whileHover={{ scale: 1.02 }}
+                  whileTap={{ scale: 0.97 }}
+                  type="button"
+                  className="apple-pill-btn apple-pill-btn--primary"
+                  onClick={() => setMode('drill')}
+                >
+                  <span>Try Instant Drill</span>
+                  <ChevronRight size={16} />
+                </motion.button>
               )}
             </div>
-          </div>
-        )
-      )}
-    </article>
+          </motion.div>
+        ) : (
+          instantDrill && (
+            <motion.div
+              key="drill"
+              initial={{ opacity: 0, y: 6 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -6 }}
+              transition={{ duration: 0.22, ease: APPLE_EASE }}
+              className="worked-body"
+            >
+              <div className="worked-problem-box">
+                <RichMathText text={instantDrill.problem} />
+              </div>
+
+              <AnimatePresence>
+                {showDrillHint && instantDrill.hint && (
+                  <motion.div
+                    initial={{ opacity: 0, y: -6 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, y: -6 }}
+                    transition={{ duration: 0.24, ease: APPLE_EASE }}
+                    className="drill-hint-box"
+                  >
+                    <strong style={{ marginRight: 6, color: '#b25000' }}>Hint:</strong>
+                    <RichMathText text={instantDrill.hint} />
+                  </motion.div>
+                )}
+              </AnimatePresence>
+
+              <AnimatePresence>
+                {showDrillSolution && (
+                  <motion.div
+                    initial={{ opacity: 0, y: 10 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, y: -6 }}
+                    transition={{ duration: 0.32, ease: APPLE_EASE }}
+                    style={{ display: 'flex', flexDirection: 'column', gap: 12 }}
+                  >
+                    {instantDrill.steps && instantDrill.steps.length > 0 && (
+                      <div className="worked-steps">
+                        {instantDrill.steps.map((line, i) => (
+                          <div key={i} className="worked-step">
+                            <div className="worked-step-index">{i + 1}</div>
+                            <div className="worked-step-content">
+                              <SmartMathValue value={line} />
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                    <div className="worked-answer-box">
+                      <CheckCircle2 size={18} color="#1d8348" />
+                      <span className="worked-answer-tag">Drill Answer</span>
+                      <SmartMathValue value={instantDrill.answer} />
+                    </div>
+                  </motion.div>
+                )}
+              </AnimatePresence>
+
+              <div className="worked-actions">
+                <motion.button
+                  whileTap={{ scale: 0.97 }}
+                  type="button"
+                  className="apple-pill-btn apple-pill-btn--primary"
+                  onClick={() => setShowDrillSolution((v) => !v)}
+                >
+                  <Eye size={15} />
+                  <span>{showDrillSolution ? 'Hide Solution' : 'Reveal Solution'}</span>
+                </motion.button>
+
+                {instantDrill.hint && (
+                  <motion.button
+                    whileTap={{ scale: 0.97 }}
+                    type="button"
+                    className="apple-pill-btn apple-pill-btn--secondary"
+                    onClick={() => setShowDrillHint((v) => !v)}
+                  >
+                    <Lightbulb size={15} />
+                    <span>{showDrillHint ? 'Hide Hint' : 'Show Hint'}</span>
+                  </motion.button>
+                )}
+              </div>
+            </motion.div>
+          )
+        )}
+      </AnimatePresence>
+    </motion.article>
   );
 };

@@ -3,3 +3,8 @@ dist
 dist-ssr
 *.local
 .DS_Store
+.wrangler
+.dev.vars
+worker/node_modules
+worker/.wrangler
+worker/.dev.vars

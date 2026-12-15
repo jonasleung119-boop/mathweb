@@ -3,7 +3,7 @@ import { resolve } from 'node:path';
 import { defineConfig, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 
-const SPA_ROUTES = ['ch2', 'ch3', 'ch4', 'ch5', 'ch7', 'ch8'];
+const SPA_ROUTES = ['ch2', 'ch3', 'ch4', 'ch5', 'ch7', 'ch8', 'teacher'];
 
 function githubPagesSpaFallback(): Plugin {
   return {

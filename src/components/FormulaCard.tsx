@@ -1,5 +1,6 @@
 import React from 'react';
 import { MathFormula, RichMathText, isLikelyPureLatex } from './MathFormula';
+import { APPLE_EASE, SpotlightSurface } from './MotionPrimitives';
 
 export interface FormulaCardProps {
   badge?: string;
@@ -21,7 +22,14 @@ export const FormulaCard: React.FC<FormulaCardProps> = ({
   className = '',
 }) => {
   return (
-    <div className={`bento-card bento-${variant} formula-card ${className}`.trim()}>
+    <SpotlightSurface
+      hoverLift
+      initial={{ opacity: 0, y: 20, scale: 0.985 }}
+      whileInView={{ opacity: 1, y: 0, scale: 1 }}
+      viewport={{ once: true, amount: 0.12 }}
+      transition={{ duration: 0.5, ease: APPLE_EASE }}
+      className={`bento-card bento-${variant} formula-card ${className}`.trim()}
+    >
       {badge && (
         <div className="formula-card-top">
           <span className="formula-badge">{badge}</span>
@@ -44,6 +52,6 @@ export const FormulaCard: React.FC<FormulaCardProps> = ({
           )}
         </div>
       )}
-    </div>
+    </SpotlightSurface>
   );
 };

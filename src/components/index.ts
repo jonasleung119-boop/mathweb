@@ -30,3 +30,19 @@ export type { CommonTrapCardProps } from './CommonTrapCard';
 
 export { PracticeQuiz } from './PracticeQuiz';
 export type { PracticeQuizProps, QuizQuestion } from './PracticeQuiz';
+
+export {
+  ScrollProgressBar,
+  ScrollReveal,
+  HeroParallaxAura,
+  SpotlightSurface,
+  PageTransition,
+  SuccessBurst,
+  APPLE_EASE,
+  APPLE_SPRING,
+  APPLE_SPRING_SNAPPY,
+} from './MotionPrimitives';
+
+export { AnnouncementBanner } from './AnnouncementBanner';
+export { ChapterDoubtBox } from './ChapterDoubtBox';
+export { StudentBadgeModal } from './StudentBadgeModal';

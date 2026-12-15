@@ -1,5 +1,6 @@
 import React, { useEffect } from 'react';
 import { Link } from 'react-router-dom';
+import { motion } from 'framer-motion';
 import {
   ArrowRight,
   Award,
@@ -7,13 +8,23 @@ import {
   CheckCircle2,
   Clock,
   Eye,
+  GraduationCap,
   RotateCcw,
   Sliders,
   Sparkles,
 } from 'lucide-react';
 import { CHAPTERS } from '../data/chapters';
 import { useProgress } from '../lib/progress';
-import { BentoCard, BentoGrid, MathFormula, SectionBand } from '../components';
+import {
+  AnnouncementBanner,
+  BentoCard,
+  BentoGrid,
+  HeroParallaxAura,
+  MathFormula,
+  SectionBand,
+  SpotlightSurface,
+} from '../components';
+import { APPLE_EASE } from '../components/MotionPrimitives';
 
 export const HomePage: React.FC = () => {
   const {
@@ -35,47 +46,81 @@ export const HomePage: React.FC = () => {
 
   return (
     <main>
-      {/* Apple Editorial Hero */}
+      {/* Active Class Announcements */}
+      <AnnouncementBanner />
+
+      {/* Apple Editorial Hero with Ambient Parallax Aura */}
       <section className="home-hero">
-        <div className="apple-container">
+        <HeroParallaxAura variant="home" />
+        <div className="apple-container" style={{ position: 'relative', zIndex: 1 }}>
           <div className="home-hero-inner">
-            <div className="home-hero-pill">
+            <motion.div
+              initial={{ opacity: 0, y: 12 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.48, ease: APPLE_EASE }}
+              className="home-hero-pill"
+            >
               <Sparkles size={14} color="#0071e3" />
               <span>HK Oxford Secondary 2 · Books 2A &amp; 2B</span>
-            </div>
+            </motion.div>
 
-            <h1 className="home-hero-title">
+            <motion.h1
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.62, delay: 0.06, ease: APPLE_EASE }}
+              className="home-hero-title"
+            >
               S2 Mathematics.
               <br />
               <span className="home-hero-gradient">Designed to click.</span>
-            </h1>
+            </motion.h1>
 
-            <p className="home-hero-subtitle">
+            <motion.p
+              initial={{ opacity: 0, y: 18 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.58, delay: 0.14, ease: APPLE_EASE }}
+              className="home-hero-subtitle"
+            >
               Six core chapters reimagined as hands-on interactive studios—with visual
               proofs, step-by-step Oxford worked examples, common-trap comparisons,
-              and mastery quizzes.
-            </p>
+              live Q&amp;A, and mastery quizzes.
+            </motion.p>
 
-            <div className="home-hero-actions">
-              <a
+            <motion.div
+              initial={{ opacity: 0, y: 16 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.54, delay: 0.2, ease: APPLE_EASE }}
+              className="home-hero-actions"
+            >
+              <motion.a
+                whileHover={{ scale: 1.03, y: -1 }}
+                whileTap={{ scale: 0.97 }}
                 href="#chapters"
                 className="apple-pill-btn apple-pill-btn--primary"
                 style={{ padding: '12px 24px', fontSize: '0.95rem' }}
               >
                 <span>Explore 6 Chapters</span>
                 <ArrowRight size={16} />
-              </a>
-              <Link
-                to="/ch2"
-                className="apple-pill-btn apple-pill-btn--secondary"
-                style={{ padding: '12px 24px', fontSize: '0.95rem' }}
-              >
-                <span>Start Chapter 2</span>
-              </Link>
-            </div>
+              </motion.a>
+              <motion.div whileHover={{ scale: 1.03, y: -1 }} whileTap={{ scale: 0.97 }}>
+                <Link
+                  to="/ch2"
+                  className="apple-pill-btn apple-pill-btn--secondary"
+                  style={{ padding: '12px 24px', fontSize: '0.95rem' }}
+                >
+                  <span>Start Chapter 2</span>
+                </Link>
+              </motion.div>
+            </motion.div>
 
             {/* Live Mastery Progress Strip */}
-            <div className="home-progress-strip">
+            <SpotlightSurface
+              hoverLift={false}
+              initial={{ opacity: 0, y: 22, scale: 0.98 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              transition={{ duration: 0.64, delay: 0.26, ease: APPLE_EASE }}
+              className="home-progress-strip"
+            >
               <div
                 style={{
                   position: 'relative',
@@ -96,7 +141,7 @@ export const HomePage: React.FC = () => {
                     stroke="rgba(0,0,0,0.08)"
                     strokeWidth="5.5"
                   />
-                  <circle
+                  <motion.circle
                     cx="32"
                     cy="32"
                     r={ringRadius}
@@ -105,9 +150,10 @@ export const HomePage: React.FC = () => {
                     strokeWidth="5.5"
                     strokeLinecap="round"
                     strokeDasharray={ringCircumference}
-                    strokeDashoffset={ringOffset}
+                    initial={{ strokeDashoffset: ringCircumference }}
+                    animate={{ strokeDashoffset: ringOffset }}
+                    transition={{ duration: 0.85, ease: APPLE_EASE }}
                     transform="rotate(-90 32 32)"
-                    style={{ transition: 'stroke-dashoffset 500ms cubic-bezier(0.22, 1, 0.36, 1)' }}
                   />
                 </svg>
                 <span
@@ -144,9 +190,13 @@ export const HomePage: React.FC = () => {
                   </span>
                 </div>
                 <div className="home-progress-bar-track" aria-hidden="true">
-                  <div
+                  <motion.div
                     className="home-progress-bar-fill"
-                    style={{ width: `${Math.max(masteryPercent, visitedCount > 0 ? 4 : 0)}%` }}
+                    initial={{ width: 0 }}
+                    animate={{
+                      width: `${Math.max(masteryPercent, visitedCount > 0 ? 4 : 0)}%`,
+                    }}
+                    transition={{ duration: 0.85, ease: APPLE_EASE }}
                   />
                 </div>
               </div>
@@ -162,7 +212,7 @@ export const HomePage: React.FC = () => {
                   <span>Reset</span>
                 </button>
               )}
-            </div>
+            </SpotlightSurface>
           </div>
         </div>
       </section>
@@ -173,71 +223,80 @@ export const HomePage: React.FC = () => {
         variant="gray"
         eyebrow="Curriculum"
         title="Choose a chapter to dive in."
-        subtitle="Every topic has its own dedicated interactive studio, verified Oxford worked examples, and instant-feedback quiz."
+        subtitle="Every topic has its own dedicated interactive studio, verified Oxford worked examples, live Q&A, and instant-feedback quiz."
       >
         <BentoGrid cols={3}>
-          {CHAPTERS.map((ch) => {
+          {CHAPTERS.map((ch, idx) => {
             const state = progress[ch.id];
             const mastered = state?.mastered;
             const bestPct = state?.bestPercent ?? 0;
 
             return (
-              <Link
+              <SpotlightSurface
                 key={ch.id}
-                to={ch.slug}
-                className="chapter-card"
-                style={{ '--card-accent': ch.accent } as React.CSSProperties}
+                hoverLift
+                initial={{ opacity: 0, y: 24, scale: 0.985 }}
+                whileInView={{ opacity: 1, y: 0, scale: 1 }}
+                viewport={{ once: true, amount: 0.1 }}
+                transition={{ duration: 0.52, delay: idx * 0.05, ease: APPLE_EASE }}
+                className="chapter-card-motion-wrap"
               >
-                <div className="chapter-card-top">
-                  <span className="chapter-card-num">
-                    Chapter {ch.number} · Book {ch.book}
-                  </span>
-
-                  {mastered ? (
-                    <span className="chapter-card-status chapter-card-status--mastered">
-                      <CheckCircle2 size={13} />
-                      <span className="tabular-nums">Mastered {bestPct}%</span>
+                <Link
+                  to={ch.slug}
+                  className="chapter-card"
+                  style={{ '--card-accent': ch.accent } as React.CSSProperties}
+                >
+                  <div className="chapter-card-top">
+                    <span className="chapter-card-num">
+                      Chapter {ch.number} · Book {ch.book}
                     </span>
-                  ) : bestPct > 0 ? (
-                    <span className="chapter-card-status chapter-card-status--progress">
-                      <span className="tabular-nums">Best {bestPct}%</span>
-                    </span>
-                  ) : state?.visited ? (
-                    <span className="chapter-card-status chapter-card-status--progress">
-                      In Progress
-                    </span>
-                  ) : (
-                    <span className="chapter-card-status chapter-card-status--progress">
-                      <Clock size={12} />
-                      <span>{ch.estimatedMinutes}m</span>
-                    </span>
-                  )}
-                </div>
 
-                <div>
-                  <h3 className="chapter-card-title">{ch.title}</h3>
-                  <p className="chapter-card-desc" style={{ marginTop: 8 }}>
-                    {ch.subtitle}
-                  </p>
-                </div>
+                    {mastered ? (
+                      <span className="chapter-card-status chapter-card-status--mastered">
+                        <CheckCircle2 size={13} />
+                        <span className="tabular-nums">Mastered {bestPct}%</span>
+                      </span>
+                    ) : bestPct > 0 ? (
+                      <span className="chapter-card-status chapter-card-status--progress">
+                        <span className="tabular-nums">Best {bestPct}%</span>
+                      </span>
+                    ) : state?.visited ? (
+                      <span className="chapter-card-status chapter-card-status--progress">
+                        In Progress
+                      </span>
+                    ) : (
+                      <span className="chapter-card-status chapter-card-status--progress">
+                        <Clock size={12} />
+                        <span>{ch.estimatedMinutes}m</span>
+                      </span>
+                    )}
+                  </div>
 
-                <div className="chapter-card-formula">
-                  <MathFormula math={ch.heroFormula} display />
-                </div>
+                  <div>
+                    <h3 className="chapter-card-title">{ch.title}</h3>
+                    <p className="chapter-card-desc" style={{ marginTop: 8 }}>
+                      {ch.subtitle}
+                    </p>
+                  </div>
 
-                <div className="chapter-card-pills">
-                  {ch.subtopics.map((topic) => (
-                    <span key={topic} className="chapter-card-pill">
-                      {topic}
-                    </span>
-                  ))}
-                </div>
+                  <div className="chapter-card-formula">
+                    <MathFormula math={ch.heroFormula} display />
+                  </div>
 
-                <div className="chapter-card-foot">
-                  <span>Open Chapter {ch.number}</span>
-                  <ArrowRight size={16} />
-                </div>
-              </Link>
+                  <div className="chapter-card-pills">
+                    {ch.subtopics.map((topic) => (
+                      <span key={topic} className="chapter-card-pill">
+                        {topic}
+                      </span>
+                    ))}
+                  </div>
+
+                  <div className="chapter-card-foot">
+                    <span>Open Chapter {ch.number}</span>
+                    <ArrowRight size={16} />
+                  </div>
+                </Link>
+              </SpotlightSurface>
             );
           })}
         </BentoGrid>
@@ -309,8 +368,8 @@ export const HomePage: React.FC = () => {
               }}
             >
               Reveal authentic Oxford class worksheet solutions one logical line at a
-              time, then immediately test yourself with paired Instant Drills and
-              common-mistake spotlights.
+              time, test yourself with paired Instant Drills, and ask doubts directly
+              to your teacher.
             </p>
           </BentoCard>
 
@@ -340,7 +399,8 @@ export const HomePage: React.FC = () => {
               }}
             >
               Finish each chapter&apos;s practice quiz with 70% or higher to earn a
-              mastery badge—automatically saved locally across all six topics.
+              mastery badge—synced to your teacher&apos;s analytics dashboard via
+              Cloudflare D1.
             </p>
           </BentoCard>
         </BentoGrid>
@@ -354,7 +414,19 @@ export const HomePage: React.FC = () => {
               <BookOpen size={15} />
               <span>S2 Mathematics Interactive Learning Studio · HK Oxford Book 2A &amp; 2B</span>
             </div>
-            <span>Covers Chapters 2, 3, 4, 5, 7 &amp; 8 · Progress stored locally in browser</span>
+            <Link
+              to="/teacher"
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 6,
+                fontWeight: 500,
+                color: 'var(--text-primary)',
+              }}
+            >
+              <GraduationCap size={15} />
+              <span>Teacher Studio</span>
+            </Link>
           </div>
         </div>
       </footer>

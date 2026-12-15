@@ -1,6 +1,8 @@
 import React from 'react';
+import { motion } from 'framer-motion';
 import { CheckCircle2, XCircle } from 'lucide-react';
 import { MathFormula, RichMathText } from './MathFormula';
+import { APPLE_EASE } from './MotionPrimitives';
 
 export interface CommonTrapCardProps {
   title: string;
@@ -29,7 +31,14 @@ export const CommonTrapCard: React.FC<CommonTrapCardProps> = ({
   className = '',
 }) => {
   return (
-    <article className={`trap-card ${className}`.trim()}>
+    <motion.article
+      initial={{ opacity: 0, y: 20, scale: 0.99 }}
+      whileInView={{ opacity: 1, y: 0, scale: 1 }}
+      viewport={{ once: true, amount: 0.12 }}
+      transition={{ duration: 0.52, ease: APPLE_EASE }}
+      whileHover={{ y: -3 }}
+      className={`trap-card ${className}`.trim()}
+    >
       <div className="trap-header">
         <h3 className="trap-title">{title}</h3>
       </div>
@@ -66,6 +75,6 @@ export const CommonTrapCard: React.FC<CommonTrapCardProps> = ({
         <span className="trap-why-label">Key Takeaway:</span>
         <RichMathText text={why} />
       </div>
-    </article>
+    </motion.article>
   );
 };

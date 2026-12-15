@@ -1,9 +1,13 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { motion } from 'framer-motion';
 import { ArrowLeft, ArrowRight, CheckCircle2 } from 'lucide-react';
 import { ChapterId, getAdjacentChapters, getChapter } from '../data/chapters';
 import { useProgress } from '../lib/progress';
 import { MathFormula, RichMathText } from './MathFormula';
+import { APPLE_EASE, HeroParallaxAura, SpotlightSurface } from './MotionPrimitives';
+import { AnnouncementBanner } from './AnnouncementBanner';
+import { ChapterDoubtBox } from './ChapterDoubtBox';
 
 export interface TopicSectionLink {
   id: string;
@@ -37,6 +41,7 @@ export const TopicLayout: React.FC<TopicLayoutProps> = ({
   const { prev, next } = getAdjacentChapters(chapterId);
   const { markVisited, progress } = useProgress();
   const chapterProgress = progress[chapterId];
+  const [activeSectionId, setActiveSectionId] = useState<string>('');
 
   useEffect(() => {
     markVisited(chapterId);
@@ -49,6 +54,29 @@ export const TopicLayout: React.FC<TopicLayoutProps> = ({
     'quiz';
 
   const navSections = sections.filter((s) => s.id !== resolvedQuizId);
+
+  // Live Scrollspy for sticky chapter sub-nav
+  useEffect(() => {
+    const ids = [...navSections.map((s) => s.id), resolvedQuizId, 'qa-box'];
+    const els = ids
+      .map((id) => document.getElementById(id))
+      .filter((el): el is HTMLElement => Boolean(el));
+    if (els.length === 0 || typeof IntersectionObserver === 'undefined') return;
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const visible = entries
+          .filter((e) => e.isIntersecting)
+          .sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
+        if (visible[0]?.target.id) {
+          setActiveSectionId(visible[0].target.id);
+        }
+      },
+      { rootMargin: '-120px 0px -55% 0px', threshold: 0.05 }
+    );
+    els.forEach((el) => observer.observe(el));
+    return () => observer.disconnect();
+  }, [chapterId, navSections.length, resolvedQuizId]);
 
   const scopeStyle = {
     '--chapter-accent': chapter.accent,
@@ -71,10 +99,24 @@ export const TopicLayout: React.FC<TopicLayoutProps> = ({
           <div className="topic-subnav-right">
             <nav className="topic-subnav-links" aria-label="Chapter sections">
               {navSections.map((sec) => (
-                <a key={sec.id} href={`#${sec.id}`} className="topic-subnav-link">
+                <a
+                  key={sec.id}
+                  href={`#${sec.id}`}
+                  className={`topic-subnav-link ${
+                    activeSectionId === sec.id ? 'is-current-section' : ''
+                  }`}
+                >
                   {sec.label}
                 </a>
               ))}
+              <a
+                href="#qa-box"
+                className={`topic-subnav-link ${
+                  activeSectionId === 'qa-box' ? 'is-current-section' : ''
+                }`}
+              >
+                Q&amp;A
+              </a>
             </nav>
 
             <a href={`#${resolvedQuizId}`} className="topic-subnav-cta">
@@ -84,11 +126,20 @@ export const TopicLayout: React.FC<TopicLayoutProps> = ({
         </div>
       </div>
 
-      {/* Apple Editorial Hero */}
+      {/* Active Class Announcements */}
+      <AnnouncementBanner chapterId={chapterId} />
+
+      {/* Apple Editorial Hero with Parallax Aura */}
       <section className="topic-hero">
-        <div className="apple-container">
+        <HeroParallaxAura variant="topic" />
+        <div className="apple-container" style={{ position: 'relative', zIndex: 1 }}>
           <div className="topic-hero-inner">
-            <div className="topic-hero-eyebrow">
+            <motion.div
+              initial={{ opacity: 0, y: 12 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.45, ease: APPLE_EASE }}
+              className="topic-hero-eyebrow"
+            >
               <span>{eyebrow}</span>
               {chapterProgress?.mastered && (
                 <span
@@ -103,12 +154,33 @@ export const TopicLayout: React.FC<TopicLayoutProps> = ({
                   · <CheckCircle2 size={14} /> Mastered ({chapterProgress.bestPercent}%)
                 </span>
               )}
-            </div>
+            </motion.div>
 
-            <h1 className="topic-hero-title">{title}</h1>
-            <p className="topic-hero-subtitle">{subtitle}</p>
+            <motion.h1
+              initial={{ opacity: 0, y: 18 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.56, delay: 0.06, ease: APPLE_EASE }}
+              className="topic-hero-title"
+            >
+              {title}
+            </motion.h1>
 
-            <div className="topic-hero-formula-card">
+            <motion.p
+              initial={{ opacity: 0, y: 16 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.56, delay: 0.12, ease: APPLE_EASE }}
+              className="topic-hero-subtitle"
+            >
+              {subtitle}
+            </motion.p>
+
+            <SpotlightSurface
+              hoverLift={false}
+              initial={{ opacity: 0, y: 20, scale: 0.97 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              transition={{ duration: 0.62, delay: 0.18, ease: APPLE_EASE }}
+              className="topic-hero-formula-card"
+            >
               <div className="topic-hero-formula">
                 <MathFormula math={heroFormula} display />
               </div>
@@ -117,13 +189,16 @@ export const TopicLayout: React.FC<TopicLayoutProps> = ({
                   <RichMathText text={heroNote} />
                 </p>
               )}
-            </div>
+            </SpotlightSurface>
           </div>
         </div>
       </section>
 
       {/* Main Chapter Bands */}
       <main>{children}</main>
+
+      {/* Student Q&A Doubt Box */}
+      <ChapterDoubtBox chapterId={chapterId} />
 
       {/* Bottom Chapter Pager */}
       <aside className="chapter-pager" aria-label="Chapter navigation">

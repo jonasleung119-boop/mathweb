@@ -1,0 +1,804 @@
+import { Hono } from 'hono';
+import { cors } from 'hono/cors';
+
+type Bindings = {
+  DB: D1Database;
+  ALLOWED_ORIGINS?: string;
+  TEACHER_PASSCODE?: string;
+  TOKEN_SECRET?: string;
+};
+
+const VALID_CHAPTERS = new Set(['ch2', 'ch3', 'ch4', 'ch5', 'ch7', 'ch8']);
+const CHAPTER_LIST = ['ch2', 'ch3', 'ch4', 'ch5', 'ch7', 'ch8'] as const;
+
+const app = new Hono<{ Bindings: Bindings }>();
+
+// Dynamic CORS matching configured origins + localhost dev
+app.use('/api/*', async (c, next) => {
+  const allowed = (c.env.ALLOWED_ORIGINS || 'https://math.jonasleung119.dev,http://localhost:5173')
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean);
+
+  const middleware = cors({
+    origin: (origin) => {
+      if (!origin) return allowed[0] || '*';
+      if (allowed.includes(origin)) return origin;
+      if (/^http:\/\/(localhost|127\.0\.0\.1):\d+$/.test(origin)) return origin;
+      return '';
+    },
+    allowMethods: ['GET', 'POST', 'PATCH', 'PUT', 'DELETE', 'OPTIONS'],
+    allowHeaders: ['Content-Type', 'Authorization'],
+    maxAge: 86400,
+  });
+  return middleware(c, next);
+});
+
+// ---------------------------------------------------------------------------
+// HMAC-SHA256 Signed Teacher Session Tokens (Web Crypto, zero dependencies)
+// ---------------------------------------------------------------------------
+
+function getSecret(env: Bindings): string {
+  return env.TOKEN_SECRET || 'mathweb-dev-token-secret-replace-me';
+}
+
+function getTeacherPasscode(env: Bindings): string {
+  return env.TEACHER_PASSCODE || 'math2026';
+}
+
+function toBase64Url(bytes: Uint8Array): string {
+  let str = '';
+  for (let i = 0; i < bytes.length; i++) {
+    str += String.fromCharCode(bytes[i]);
+  }
+  return btoa(str).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+
+function fromBase64Url(input: string): Uint8Array {
+  const pad = input.length % 4 === 0 ? '' : '='.repeat(4 - (input.length % 4));
+  const b64 = input.replace(/-/g, '+').replace(/_/g, '/') + pad;
+  const bin = atob(b64);
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) {
+    bytes[i] = bin.charCodeAt(i);
+  }
+  return bytes;
+}
+
+async function signHmac(payload: string, secret: string): Promise<string> {
+  const enc = new TextEncoder();
+  const key = await crypto.subtle.importKey(
+    'raw',
+    enc.encode(secret),
+    { name: 'HMAC', hash: 'SHA-256' },
+    false,
+    ['sign']
+  );
+  const sig = await crypto.subtle.sign('HMAC', key, enc.encode(payload));
+  return toBase64Url(new Uint8Array(sig));
+}
+
+function timingSafeEqual(a: string, b: string): boolean {
+  const enc = new TextEncoder();
+  const ba = enc.encode(a);
+  const bb = enc.encode(b);
+  const len = Math.max(ba.length, bb.length);
+  let diff = ba.length ^ bb.length;
+  for (let i = 0; i < len; i++) {
+    diff |= (ba[i] ?? 0) ^ (bb[i] ?? 0);
+  }
+  return diff === 0;
+}
+
+async function createTeacherToken(env: Bindings): Promise<string> {
+  const exp = Math.floor(Date.now() / 1000) + 60 * 60 * 24; // 24 hours
+  const payloadJson = JSON.stringify({ role: 'teacher', exp });
+  const payloadB64 = toBase64Url(new TextEncoder().encode(payloadJson));
+  const sig = await signHmac(payloadB64, getSecret(env));
+  return `${payloadB64}.${sig}`;
+}
+
+async function verifyTeacherToken(token: string | undefined, env: Bindings): Promise<boolean> {
+  if (!token) return false;
+  const parts = token.split('.');
+  if (parts.length !== 2) return false;
+  const [payloadB64, sig] = parts;
+  const expected = await signHmac(payloadB64, getSecret(env));
+  if (!timingSafeEqual(sig, expected)) return false;
+  try {
+    const json = new TextDecoder().decode(fromBase64Url(payloadB64));
+    const parsed = JSON.parse(json) as { role?: string; exp?: number };
+    return parsed.role === 'teacher' && typeof parsed.exp === 'number' && parsed.exp > Date.now() / 1000;
+  } catch {
+    return false;
+  }
+}
+
+async function requireTeacher(c: { req: { header: (k: string) => string | undefined }; env: Bindings }) {
+  const auth = c.req.header('Authorization') || '';
+  const token = auth.startsWith('Bearer ') ? auth.slice(7).trim() : undefined;
+  return verifyTeacherToken(token, c.env);
+}
+
+function csvCell(val: unknown): string {
+  const s = String(val ?? '');
+  if (/[",\n\r]/.test(s)) {
+    return `"${s.replace(/"/g, '""')}"`;
+  }
+  return s;
+}
+
+// ---------------------------------------------------------------------------
+// Public & Student Routes
+// ---------------------------------------------------------------------------
+
+app.get('/api/health', async (c) => {
+  try {
+    await c.env.DB.prepare('SELECT 1 AS ok').first();
+    return c.json({ ok: true, service: 'mathweb-api', db: 'connected', timestamp: new Date().toISOString() });
+  } catch (err) {
+    return c.json({ ok: false, service: 'mathweb-api', error: String(err) }, 500);
+  }
+});
+
+// Upsert student profile
+app.post('/api/student/profile', async (c) => {
+  const body = await c.req.json<{ id?: string; name?: string; className?: string; classNo?: number | null }>();
+  const name = (body.name || '').trim().slice(0, 60);
+  const className = (body.className || '').trim().toUpperCase().slice(0, 12);
+  if (!name || !className) {
+    return c.json({ error: 'Name and class are required.' }, 400);
+  }
+  const classNo =
+    body.classNo !== undefined && body.classNo !== null && Number.isFinite(Number(body.classNo))
+      ? Math.max(1, Math.min(60, Math.round(Number(body.classNo))))
+      : null;
+  const id = (body.id || '').trim().slice(0, 64) || crypto.randomUUID();
+
+  await c.env.DB.prepare(
+    `INSERT INTO students (id, name, class_name, class_no, last_seen_at)
+     VALUES (?, ?, ?, ?, datetime('now'))
+     ON CONFLICT(id) DO UPDATE SET
+       name = excluded.name,
+       class_name = excluded.class_name,
+       class_no = excluded.class_no,
+       last_seen_at = datetime('now')`
+  )
+    .bind(id, name, className, classNo)
+    .run();
+
+  return c.json({
+    ok: true,
+    student: { id, name, className, classNo },
+  });
+});
+
+// Record quiz attempt + per-question stats
+app.post('/api/attempts', async (c) => {
+  const body = await c.req.json<{
+    studentId?: string;
+    studentName?: string;
+    className?: string;
+    chapterId?: string;
+    score?: number;
+    total?: number;
+    answers?: Array<{
+      questionId: string;
+      prompt: string;
+      selectedIndex: number;
+      isCorrect: boolean;
+    }>;
+  }>();
+
+  const chapterId = (body.chapterId || '').trim();
+  if (!VALID_CHAPTERS.has(chapterId)) {
+    return c.json({ error: 'Invalid chapterId.' }, 400);
+  }
+
+  const total = Math.max(1, Math.min(100, Math.round(Number(body.total) || 1)));
+  const score = Math.max(0, Math.min(total, Math.round(Number(body.score) || 0)));
+  const percent = Math.round((score / total) * 100);
+  const studentId = (body.studentId || '').trim().slice(0, 64) || 'guest';
+  const studentName = (body.studentName || 'Guest Student').trim().slice(0, 60);
+  const className = (body.className || 'Unassigned').trim().toUpperCase().slice(0, 12);
+
+  if (studentId !== 'guest') {
+    await c.env.DB.prepare(
+      `INSERT INTO students (id, name, class_name, last_seen_at)
+       VALUES (?, ?, ?, datetime('now'))
+       ON CONFLICT(id) DO UPDATE SET
+         name = excluded.name,
+         class_name = excluded.class_name,
+         last_seen_at = datetime('now')`
+    )
+      .bind(studentId, studentName, className)
+      .run();
+  }
+
+  const insertAttempt = await c.env.DB.prepare(
+    `INSERT INTO quiz_attempts (student_id, student_name, class_name, chapter_id, score, total, percent)
+     VALUES (?, ?, ?, ?, ?, ?, ?)`
+  )
+    .bind(studentId, studentName, className, chapterId, score, total, percent)
+    .run();
+
+  const attemptId = insertAttempt.meta.last_row_id;
+
+  if (Array.isArray(body.answers) && body.answers.length > 0) {
+    const stmts = body.answers.slice(0, 50).map((a) =>
+      c.env.DB.prepare(
+        `INSERT INTO question_attempts (attempt_id, chapter_id, question_id, question_prompt, selected_index, is_correct)
+         VALUES (?, ?, ?, ?, ?, ?)`
+      ).bind(
+        attemptId,
+        chapterId,
+        String(a.questionId || '').slice(0, 80),
+        String(a.prompt || '').slice(0, 280),
+        Math.round(Number(a.selectedIndex) || 0),
+        a.isCorrect ? 1 : 0
+      )
+    );
+    await c.env.DB.batch(stmts);
+  }
+
+  return c.json({ ok: true, attemptId, percent }, 201);
+});
+
+// Active announcements (global + optional chapter)
+app.get('/api/announcements', async (c) => {
+  const chapter = c.req.query('chapter');
+  const query = chapter && VALID_CHAPTERS.has(chapter)
+    ? c.env.DB.prepare(
+        `SELECT id, title, body, chapter_id AS chapterId, priority, active, created_at AS createdAt
+         FROM announcements
+         WHERE active = 1 AND (chapter_id IS NULL OR chapter_id = '' OR chapter_id = ?)
+         ORDER BY id DESC LIMIT 10`
+      ).bind(chapter)
+    : c.env.DB.prepare(
+        `SELECT id, title, body, chapter_id AS chapterId, priority, active, created_at AS createdAt
+         FROM announcements
+         WHERE active = 1
+         ORDER BY id DESC LIMIT 10`
+      );
+
+  const { results } = await query.all();
+  return c.json({ announcements: results });
+});
+
+// Custom teacher extra practice questions for a chapter
+app.get('/api/questions/:chapterId', async (c) => {
+  const chapterId = c.req.param('chapterId');
+  if (!VALID_CHAPTERS.has(chapterId)) {
+    return c.json({ error: 'Invalid chapterId' }, 400);
+  }
+  const { results } = await c.env.DB.prepare(
+    `SELECT id, chapter_id AS chapterId, prompt, options_json AS optionsJson,
+            correct_index AS correctIndex, hint, explanation, created_at AS createdAt
+     FROM custom_questions
+     WHERE chapter_id = ? AND active = 1
+     ORDER BY created_at ASC`
+  )
+    .bind(chapterId)
+    .all<{
+      id: string;
+      chapterId: string;
+      prompt: string;
+      optionsJson: string;
+      correctIndex: number;
+      hint: string;
+      explanation: string;
+      createdAt: string;
+    }>();
+
+  const questions = results.map((r) => ({
+    id: r.id,
+    chapterId: r.chapterId,
+    prompt: r.prompt,
+    options: JSON.parse(r.optionsJson) as string[],
+    correctIndex: r.correctIndex,
+    hint: r.hint,
+    explanation: r.explanation,
+    isTeacherExtra: true,
+    createdAt: r.createdAt,
+  }));
+
+  return c.json({ questions });
+});
+
+// Public chapter Q&A doubts (hides name when anonymous)
+app.get('/api/doubts', async (c) => {
+  const chapter = c.req.query('chapter');
+  const stmt =
+    chapter && VALID_CHAPTERS.has(chapter)
+      ? c.env.DB.prepare(
+          `SELECT id, chapter_id AS chapterId, student_name AS studentName, class_name AS className,
+                  is_anonymous AS isAnonymous, question, teacher_reply AS teacherReply,
+                  replied_at AS repliedAt, pinned, created_at AS createdAt
+           FROM doubts
+           WHERE chapter_id = ?
+           ORDER BY pinned DESC, (teacher_reply IS NOT NULL) DESC, id DESC
+           LIMIT 50`
+        ).bind(chapter)
+      : c.env.DB.prepare(
+          `SELECT id, chapter_id AS chapterId, student_name AS studentName, class_name AS className,
+                  is_anonymous AS isAnonymous, question, teacher_reply AS teacherReply,
+                  replied_at AS repliedAt, pinned, created_at AS createdAt
+           FROM doubts
+           ORDER BY pinned DESC, id DESC
+           LIMIT 50`
+        );
+
+  const { results } = await stmt.all<{
+    id: number;
+    chapterId: string;
+    studentName: string;
+    className: string;
+    isAnonymous: number;
+    question: string;
+    teacherReply: string | null;
+    repliedAt: string | null;
+    pinned: number;
+    createdAt: string;
+  }>();
+
+  const doubts = results.map((d) => ({
+    id: d.id,
+    chapterId: d.chapterId,
+    displayName: d.isAnonymous ? 'Anonymous Student' : d.studentName,
+    className: d.className,
+    isAnonymous: Boolean(d.isAnonymous),
+    question: d.question,
+    teacherReply: d.teacherReply,
+    repliedAt: d.repliedAt,
+    pinned: Boolean(d.pinned),
+    createdAt: d.createdAt,
+  }));
+
+  return c.json({ doubts });
+});
+
+// Submit a student doubt
+app.post('/api/doubts', async (c) => {
+  const body = await c.req.json<{
+    chapterId?: string;
+    studentName?: string;
+    className?: string;
+    isAnonymous?: boolean;
+    question?: string;
+  }>();
+
+  const chapterId = (body.chapterId || '').trim();
+  const question = (body.question || '').trim().slice(0, 800);
+  const studentName = (body.studentName || 'Student').trim().slice(0, 60);
+  const className = (body.className || '').trim().toUpperCase().slice(0, 12);
+  const isAnonymous = body.isAnonymous ? 1 : 0;
+
+  if (!VALID_CHAPTERS.has(chapterId)) {
+    return c.json({ error: 'Invalid chapter.' }, 400);
+  }
+  if (question.length < 4) {
+    return c.json({ error: 'Please write a clear question (at least 4 characters).' }, 400);
+  }
+
+  const res = await c.env.DB.prepare(
+    `INSERT INTO doubts (chapter_id, student_name, class_name, is_anonymous, question)
+     VALUES (?, ?, ?, ?, ?)`
+  )
+    .bind(chapterId, studentName, className, isAnonymous, question)
+    .run();
+
+  return c.json(
+    {
+      ok: true,
+      doubt: {
+        id: res.meta.last_row_id,
+        chapterId,
+        displayName: isAnonymous ? 'Anonymous Student' : studentName,
+        className,
+        isAnonymous: Boolean(isAnonymous),
+        question,
+        teacherReply: null,
+        repliedAt: null,
+        pinned: false,
+        createdAt: new Date().toISOString(),
+      },
+    },
+    201
+  );
+});
+
+// ---------------------------------------------------------------------------
+// Teacher Auth & Protected Routes
+// ---------------------------------------------------------------------------
+
+app.post('/api/teacher/login', async (c) => {
+  const body = await c.req.json<{ passcode?: string }>();
+  const passcode = String(body.passcode || '').trim();
+  if (!timingSafeEqual(passcode, getTeacherPasscode(c.env))) {
+    return c.json({ error: 'Incorrect teacher passcode.' }, 401);
+  }
+  const token = await createTeacherToken(c.env);
+  return c.json({ ok: true, token });
+});
+
+app.get('/api/teacher/overview', async (c) => {
+  if (!(await requireTeacher(c))) return c.json({ error: 'Unauthorized' }, 401);
+
+  const [
+    studentsRes,
+    attemptsRes,
+    chapterSummaryRes,
+    hardestRes,
+    recentRes,
+    openDoubtsRow,
+    customQRow,
+  ] = await Promise.all([
+    c.env.DB.prepare(
+      `SELECT id, name, class_name AS className, class_no AS classNo, last_seen_at AS lastSeenAt
+       FROM students ORDER BY class_name ASC, class_no ASC, name ASC`
+    ).all<{ id: string; name: string; className: string; classNo: number | null; lastSeenAt: string }>(),
+    c.env.DB.prepare(
+      `SELECT student_id AS studentId, student_name AS studentName, class_name AS className,
+              chapter_id AS chapterId, MAX(percent) AS bestPercent, COUNT(*) AS attempts,
+              MAX(created_at) AS lastAttemptAt
+       FROM quiz_attempts
+       GROUP BY student_id, chapter_id`
+    ).all<{
+      studentId: string;
+      studentName: string;
+      className: string;
+      chapterId: string;
+      bestPercent: number;
+      attempts: number;
+      lastAttemptAt: string;
+    }>(),
+    c.env.DB.prepare(
+      `SELECT chapter_id AS chapterId, COUNT(*) AS attempts,
+              ROUND(AVG(percent), 1) AS avgPercent,
+              COUNT(DISTINCT CASE WHEN percent >= 70 THEN student_id END) AS masteredStudents
+       FROM quiz_attempts
+       GROUP BY chapter_id`
+    ).all<{ chapterId: string; attempts: number; avgPercent: number; masteredStudents: number }>(),
+    c.env.DB.prepare(
+      `SELECT chapter_id AS chapterId, question_id AS questionId, question_prompt AS prompt,
+              COUNT(*) AS totalAnswers,
+              SUM(CASE WHEN is_correct = 1 THEN 1 ELSE 0 END) AS correctAnswers,
+              ROUND(100.0 * SUM(CASE WHEN is_correct = 1 THEN 1 ELSE 0 END) / COUNT(*), 1) AS accuracyPercent
+       FROM question_attempts
+       GROUP BY chapter_id, question_id
+       HAVING COUNT(*) >= 1
+       ORDER BY accuracyPercent ASC, totalAnswers DESC
+       LIMIT 12`
+    ).all<{
+      chapterId: string;
+      questionId: string;
+      prompt: string;
+      totalAnswers: number;
+      correctAnswers: number;
+      accuracyPercent: number;
+    }>(),
+    c.env.DB.prepare(
+      `SELECT id, student_name AS studentName, class_name AS className, chapter_id AS chapterId,
+              score, total, percent, created_at AS createdAt
+       FROM quiz_attempts
+       ORDER BY id DESC
+       LIMIT 20`
+    ).all(),
+    c.env.DB.prepare(`SELECT COUNT(*) AS cnt FROM doubts WHERE teacher_reply IS NULL OR teacher_reply = ''`).first<{
+      cnt: number;
+    }>(),
+    c.env.DB.prepare(`SELECT COUNT(*) AS cnt FROM custom_questions WHERE active = 1`).first<{ cnt: number }>(),
+  ]);
+
+  // Build unified student mastery matrix
+  const rosterMap = new Map<
+    string,
+    {
+      id: string;
+      name: string;
+      className: string;
+      classNo: number | null;
+      lastSeenAt: string;
+      chapters: Record<string, { bestPercent: number; attempts: number }>;
+      masteredCount: number;
+    }
+  >();
+
+  for (const s of studentsRes.results) {
+    rosterMap.set(s.id, {
+      id: s.id,
+      name: s.name,
+      className: s.className,
+      classNo: s.classNo,
+      lastSeenAt: s.lastSeenAt,
+      chapters: {},
+      masteredCount: 0,
+    });
+  }
+
+  for (const row of attemptsRes.results) {
+    let entry = rosterMap.get(row.studentId);
+    if (!entry) {
+      entry = {
+        id: row.studentId,
+        name: row.studentName,
+        className: row.className,
+        classNo: null,
+        lastSeenAt: row.lastAttemptAt,
+        chapters: {},
+        masteredCount: 0,
+      };
+      rosterMap.set(row.studentId, entry);
+    }
+    entry.chapters[row.chapterId] = {
+      bestPercent: row.bestPercent,
+      attempts: row.attempts,
+    };
+    if (row.bestPercent >= 70) {
+      entry.masteredCount += 1;
+    }
+  }
+
+  const chapterMap = new Map(chapterSummaryRes.results.map((r) => [r.chapterId, r]));
+  const chapterBreakdown = CHAPTER_LIST.map((ch) => {
+    const stat = chapterMap.get(ch);
+    return {
+      chapterId: ch,
+      attempts: stat?.attempts ?? 0,
+      avgPercent: stat?.avgPercent ?? 0,
+      masteredStudents: stat?.masteredStudents ?? 0,
+    };
+  });
+
+  const totalAttempts = chapterBreakdown.reduce((s, x) => s + x.attempts, 0);
+  const weightedSum = chapterBreakdown.reduce((s, x) => s + x.avgPercent * x.attempts, 0);
+  const overallAvg = totalAttempts > 0 ? Math.round(weightedSum / totalAttempts) : 0;
+
+  return c.json({
+    summary: {
+      totalStudents: rosterMap.size,
+      totalAttempts,
+      avgPercent: overallAvg,
+      openDoubts: openDoubtsRow?.cnt ?? 0,
+      customQuestions: customQRow?.cnt ?? 0,
+    },
+    chapterBreakdown,
+    roster: Array.from(rosterMap.values()),
+    hardestQuestions: hardestRes.results,
+    recentAttempts: recentRes.results,
+  });
+});
+
+app.get('/api/teacher/export.csv', async (c) => {
+  if (!(await requireTeacher(c))) return c.json({ error: 'Unauthorized' }, 401);
+
+  const { results } = await c.env.DB.prepare(
+    `SELECT student_id AS studentId, student_name AS studentName, class_name AS className,
+            chapter_id AS chapterId, MAX(percent) AS bestPercent, COUNT(*) AS attempts
+     FROM quiz_attempts
+     GROUP BY student_id, chapter_id
+     ORDER BY class_name ASC, student_name ASC`
+  ).all<{
+    studentId: string;
+    studentName: string;
+    className: string;
+    chapterId: string;
+    bestPercent: number;
+    attempts: number;
+  }>();
+
+  const byStudent = new Map<
+    string,
+    { name: string; className: string; scores: Record<string, number>; attempts: number }
+  >();
+
+  for (const r of results) {
+    let item = byStudent.get(r.studentId);
+    if (!item) {
+      item = { name: r.studentName, className: r.className, scores: {}, attempts: 0 };
+      byStudent.set(r.studentId, item);
+    }
+    item.scores[r.chapterId] = r.bestPercent;
+    item.attempts += r.attempts;
+  }
+
+  const header = ['Student Name', 'Class', 'Ch.2 (%)', 'Ch.3 (%)', 'Ch.4 (%)', 'Ch.5 (%)', 'Ch.7 (%)', 'Ch.8 (%)', 'Mastered', 'Total Attempts'];
+  const lines = [header.map(csvCell).join(',')];
+
+  for (const s of byStudent.values()) {
+    const mastered = CHAPTER_LIST.filter((ch) => (s.scores[ch] ?? 0) >= 70).length;
+    lines.push(
+      [
+        s.name,
+        s.className,
+        ...CHAPTER_LIST.map((ch) => (s.scores[ch] !== undefined ? s.scores[ch] : '')),
+        `${mastered}/6`,
+        s.attempts,
+      ]
+        .map(csvCell)
+        .join(',')
+    );
+  }
+
+  return new Response(lines.join('\r\n'), {
+    headers: {
+      'Content-Type': 'text/csv; charset=utf-8',
+      'Content-Disposition': 'attachment; filename="s2-math-mastery.csv"',
+    },
+  });
+});
+
+// Teacher doubts management (includes real student names even when anonymous to peers)
+app.get('/api/teacher/doubts', async (c) => {
+  if (!(await requireTeacher(c))) return c.json({ error: 'Unauthorized' }, 401);
+  const { results } = await c.env.DB.prepare(
+    `SELECT id, chapter_id AS chapterId, student_name AS studentName, class_name AS className,
+            is_anonymous AS isAnonymous, question, teacher_reply AS teacherReply,
+            replied_at AS repliedAt, pinned, created_at AS createdAt
+     FROM doubts
+     ORDER BY (teacher_reply IS NULL OR teacher_reply = '') DESC, pinned DESC, id DESC
+     LIMIT 100`
+  ).all();
+  return c.json({ doubts: results });
+});
+
+app.patch('/api/teacher/doubts/:id', async (c) => {
+  if (!(await requireTeacher(c))) return c.json({ error: 'Unauthorized' }, 401);
+  const id = Number(c.req.param('id'));
+  if (!Number.isInteger(id)) return c.json({ error: 'Invalid id' }, 400);
+
+  const body = await c.req.json<{ teacherReply?: string; pinned?: boolean }>();
+  if (body.teacherReply !== undefined) {
+    const reply = body.teacherReply.trim().slice(0, 1500);
+    await c.env.DB.prepare(
+      `UPDATE doubts SET teacher_reply = ?, replied_at = CASE WHEN ? != '' THEN datetime('now') ELSE NULL END WHERE id = ?`
+    )
+      .bind(reply, reply, id)
+      .run();
+  }
+  if (body.pinned !== undefined) {
+    await c.env.DB.prepare(`UPDATE doubts SET pinned = ? WHERE id = ?`).bind(body.pinned ? 1 : 0, id).run();
+  }
+  return c.json({ ok: true });
+});
+
+app.delete('/api/teacher/doubts/:id', async (c) => {
+  if (!(await requireTeacher(c))) return c.json({ error: 'Unauthorized' }, 401);
+  const id = Number(c.req.param('id'));
+  if (!Number.isInteger(id)) return c.json({ error: 'Invalid id' }, 400);
+  await c.env.DB.prepare(`DELETE FROM doubts WHERE id = ?`).bind(id).run();
+  return c.json({ ok: true });
+});
+
+// Teacher announcements CRUD
+app.get('/api/teacher/announcements', async (c) => {
+  if (!(await requireTeacher(c))) return c.json({ error: 'Unauthorized' }, 401);
+  const { results } = await c.env.DB.prepare(
+    `SELECT id, title, body, chapter_id AS chapterId, priority, active, created_at AS createdAt
+     FROM announcements ORDER BY id DESC LIMIT 50`
+  ).all();
+  return c.json({ announcements: results });
+});
+
+app.post('/api/teacher/announcements', async (c) => {
+  if (!(await requireTeacher(c))) return c.json({ error: 'Unauthorized' }, 401);
+  const body = await c.req.json<{
+    title?: string;
+    body?: string;
+    chapterId?: string | null;
+    priority?: 'info' | 'reminder' | 'exam';
+  }>();
+  const title = (body.title || '').trim().slice(0, 120);
+  const text = (body.body || '').trim().slice(0, 600);
+  const chapterId = body.chapterId && VALID_CHAPTERS.has(body.chapterId) ? body.chapterId : null;
+  const priority = body.priority && ['info', 'reminder', 'exam'].includes(body.priority) ? body.priority : 'info';
+
+  if (!title || !text) return c.json({ error: 'Title and message body are required.' }, 400);
+
+  const res = await c.env.DB.prepare(
+    `INSERT INTO announcements (title, body, chapter_id, priority, active) VALUES (?, ?, ?, ?, 1)`
+  )
+    .bind(title, text, chapterId, priority)
+    .run();
+
+  return c.json({ ok: true, id: res.meta.last_row_id }, 201);
+});
+
+app.patch('/api/teacher/announcements/:id', async (c) => {
+  if (!(await requireTeacher(c))) return c.json({ error: 'Unauthorized' }, 401);
+  const id = Number(c.req.param('id'));
+  if (!Number.isInteger(id)) return c.json({ error: 'Invalid id' }, 400);
+  const body = await c.req.json<{ active?: boolean }>();
+  if (body.active !== undefined) {
+    await c.env.DB.prepare(`UPDATE announcements SET active = ? WHERE id = ?`).bind(body.active ? 1 : 0, id).run();
+  }
+  return c.json({ ok: true });
+});
+
+app.delete('/api/teacher/announcements/:id', async (c) => {
+  if (!(await requireTeacher(c))) return c.json({ error: 'Unauthorized' }, 401);
+  const id = Number(c.req.param('id'));
+  if (!Number.isInteger(id)) return c.json({ error: 'Invalid id' }, 400);
+  await c.env.DB.prepare(`DELETE FROM announcements WHERE id = ?`).bind(id).run();
+  return c.json({ ok: true });
+});
+
+// Teacher custom extra questions CRUD
+app.get('/api/teacher/questions', async (c) => {
+  if (!(await requireTeacher(c))) return c.json({ error: 'Unauthorized' }, 401);
+  const { results } = await c.env.DB.prepare(
+    `SELECT id, chapter_id AS chapterId, prompt, options_json AS optionsJson,
+            correct_index AS correctIndex, hint, explanation, active, created_at AS createdAt
+     FROM custom_questions ORDER BY created_at DESC LIMIT 100`
+  ).all<{
+    id: string;
+    chapterId: string;
+    prompt: string;
+    optionsJson: string;
+    correctIndex: number;
+    hint: string;
+    explanation: string;
+    active: number;
+    createdAt: string;
+  }>();
+  return c.json({
+    questions: results.map((r) => ({
+      id: r.id,
+      chapterId: r.chapterId,
+      prompt: r.prompt,
+      options: JSON.parse(r.optionsJson) as string[],
+      correctIndex: r.correctIndex,
+      hint: r.hint,
+      explanation: r.explanation,
+      active: Boolean(r.active),
+      createdAt: r.createdAt,
+    })),
+  });
+});
+
+app.post('/api/teacher/questions', async (c) => {
+  if (!(await requireTeacher(c))) return c.json({ error: 'Unauthorized' }, 401);
+  const body = await c.req.json<{
+    chapterId?: string;
+    prompt?: string;
+    options?: string[];
+    correctIndex?: number;
+    hint?: string;
+    explanation?: string;
+  }>();
+
+  const chapterId = (body.chapterId || '').trim();
+  const prompt = (body.prompt || '').trim().slice(0, 600);
+  const options = Array.isArray(body.options) ? body.options.map((o) => String(o).trim()).filter(Boolean) : [];
+  const correctIndex = Number(body.correctIndex);
+  const hint = (body.hint || '').trim().slice(0, 300);
+  const explanation = (body.explanation || '').trim().slice(0, 800);
+
+  if (!VALID_CHAPTERS.has(chapterId)) return c.json({ error: 'Invalid chapter.' }, 400);
+  if (!prompt || options.length < 2 || options.length > 6) {
+    return c.json({ error: 'Prompt and 2–6 answer options are required.' }, 400);
+  }
+  if (!Number.isInteger(correctIndex) || correctIndex < 0 || correctIndex >= options.length) {
+    return c.json({ error: 'Valid correctIndex is required.' }, 400);
+  }
+  if (!explanation) return c.json({ error: 'Worked explanation is required.' }, 400);
+
+  const id = `extra-${chapterId}-${crypto.randomUUID().slice(0, 8)}`;
+  await c.env.DB.prepare(
+    `INSERT INTO custom_questions (id, chapter_id, prompt, options_json, correct_index, hint, explanation, active)
+     VALUES (?, ?, ?, ?, ?, ?, ?, 1)`
+  )
+    .bind(id, chapterId, prompt, JSON.stringify(options), correctIndex, hint, explanation)
+    .run();
+
+  return c.json({ ok: true, id }, 201);
+});
+
+app.delete('/api/teacher/questions/:id', async (c) => {
+  if (!(await requireTeacher(c))) return c.json({ error: 'Unauthorized' }, 401);
+  const id = c.req.param('id');
+  await c.env.DB.prepare(`DELETE FROM custom_questions WHERE id = ?`).bind(id).run();
+  return c.json({ ok: true });
+});
+
+export default app;
