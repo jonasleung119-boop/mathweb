@@ -24,7 +24,7 @@ export interface StudentBadgeModalProps {
   onSaved?: (account: StudentAccount | null) => void;
 }
 
-const CLASS_PRESETS = ['2A', '2B', '2C', '2D', '2E'];
+const CLASS_PRESETS = ['2H', '2K', '2U', '2G', '2A', '2C'];
 
 export const StudentBadgeModal: React.FC<StudentBadgeModalProps> = ({
   open,
