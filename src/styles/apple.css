@@ -3409,3 +3409,36 @@ button {
   font-size: 0.76rem;
   color: var(--text-secondary);
 }
+
+
+/* Home Hero Credits Line */
+.home-hero-credits {
+  margin: 16px auto 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 0.8125rem;
+  color: var(--text-secondary);
+}
+
+.home-hero-credits strong {
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.home-hero-credits a {
+  color: var(--apple-blue);
+  font-weight: 500;
+  transition: opacity 150ms var(--ease-apple);
+}
+
+.home-hero-credits a:hover {
+  text-decoration: underline;
+  opacity: 0.85;
+}
+
+.home-hero-credits-sep {
+  color: var(--text-tertiary);
+}

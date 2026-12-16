@@ -118,6 +118,37 @@ export const HomePage: React.FC = () => {
               </motion.div>
             </motion.div>
 
+            <motion.p
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.5, delay: 0.23, ease: APPLE_EASE }}
+              className="home-hero-credits"
+            >
+              <span>
+                <strong>Made by:</strong>{' '}
+                <a
+                  href="https://github.com/jonasleung119-boop"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  @jonasleung119-boop
+                </a>
+              </span>
+              <span className="home-hero-credits-sep" aria-hidden="true">
+                ·
+              </span>
+              <span>
+                <strong>Collaborators:</strong>{' '}
+                <a
+                  href="https://github.com/rickyy-edu"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  @rickyy-edu
+                </a>
+              </span>
+            </motion.p>
+
             {/* Live Mastery Progress Strip */}
             <SpotlightSurface
               hoverLift={false}
